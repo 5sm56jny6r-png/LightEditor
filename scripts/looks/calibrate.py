@@ -41,9 +41,11 @@ LONG_EDGE, CELL = 480, 6
 # Colors kept per photo: spread over what the photo has, and at random, as it looks.
 SPREAD, AREA = 260, 500
 # The chart counts as much as this many scenes.
-CHART_WEIGHT = 4
-# Climbs per look from different places, and how many parts the scenes are held out in.
-STARTS, FOLDS = 3, 4
+CHART_WEIGHT = 2
+# Each look is climbed from this many places on every THIN-th color, and from the best POLISH on all.
+STARTS, THIN, POLISH = 12, 5, 3
+# The scenes are held out in this many parts, each with its own fit from fewer starts.
+FOLDS, FOLD_STARTS = 3, 4
 # RAWs on disk at a time.
 BATCH = 6
 AGENT = "look-calibration/1.0"
@@ -323,20 +325,25 @@ def groups(camera, taken):
 
 
 def _climb(job):
-    """One climb for one look: from start `seed`, without the scenes of `fold` if given.
-    Returns the preset, its objective, and its errors on the scenes left out."""
-    base, target, scene, monochrome, vibrance, seed, fold = job
+    """The fit of one look, without the scenes of `fold` if given: the preset, its mean error,
+    and its errors on the scenes left out."""
+    base, target, scene, monochrome, vibrance, fold = job
     known = np.isfinite(target[:, 0])
-    used = known & ((scene < 0) | (scene % FOLDS != fold)) if fold is not None else known
-    weights = 1 / np.bincount(scene[used] + 1)[scene[used] + 1]
-    weights[scene[used] < 0] *= CHART_WEIGHT
-    look = grade.Fit(base[used], target[used], weights, monochrome, vibrance)
-    values, objective = look.climb(look.start(seed))
-    params, held = look.params(values), np.full(len(base), np.nan)
-    out = known & ~used
+    used = np.flatnonzero(known & (scene % FOLDS != fold) | known & (scene < 0) if fold is not None else known)
+
+    def look(rows):
+        weights = 1 / np.bincount(scene[rows] + 1)[scene[rows] + 1]
+        weights[scene[rows] < 0] *= CHART_WEIGHT
+        return grade.Fit(base[rows], target[rows], weights, monochrome, vibrance)
+    scout = look(used[::THIN])
+    found = [scout.climb(scout.start(seed), rounds=30) for seed in range(STARTS if fold is None else FOLD_STARTS)]
+    whole = look(used)
+    best = sorted(found, key=lambda f: f[1])[:POLISH if fold is None else 1]
+    params = whole.params(min((whole.climb(values) for values, _ in best), key=lambda f: f[1])[0])
+    held, out = np.full(len(base), np.nan), known & (scene >= 0) & (scene % FOLDS == fold) if fold is not None else np.zeros(len(base), bool)
     if out.any():
         held[out] = grade.Fit(base[out], target[out], np.ones(out.sum()), monochrome, vibrance).errors(params)
-    return params, objective, held, look.errors(params).mean()
+    return params, whole.errors(params).mean(), held
 
 
 def fit(camera):
@@ -353,15 +360,16 @@ def fit(camera):
     current = [json.loads((camera.work / f"{look}.current.json").read_text()) for look in camera.looks]
     vibrance = grade.Vibrance(render_colors(camera, grade.Vibrance.colors(), [{"color.vibrance": a} for a in grade.Vibrance.AMOUNTS]))
     folds = [f for f in range(FOLDS) if ((scene >= 0) & (scene % FOLDS == f)).any()]
-    runs = [(seed, None) for seed in range(STARTS)] + ([(0, fold) for fold in folds] if len(folds) > 1 else [])
+    runs = [None] + (folds if len(folds) > 1 else [])
     fitted = []
     with ProcessPoolExecutor(max(os.cpu_count() - 2, 1)) as pool:
-        climbs = [[pool.submit(_climb, (base, targets[i], scene, look in camera.monochrome, vibrance, *run)) for run in runs] for i, look in enumerate(camera.looks)]
-        for climb in climbs:
-            found = [c.result() for c in climb]
-            params, _, _, promised = min(found[:STARTS], key=lambda f: f[1])
-            held = np.array([f[2] for f in found[STARTS:]] or [np.full(len(base), np.nan)])
-            fitted.append((params, promised, np.where(np.isfinite(held), held, 0).sum(0) / np.maximum(np.isfinite(held).sum(0), 1) if len(folds) > 1 else held[0]))
+        climbs = [[pool.submit(_climb, (base, targets[i], scene, look in camera.monochrome, vibrance, run)) for run in runs] for i, look in enumerate(camera.looks)]
+        for (whole, *parts) in climbs:
+            held = np.full(len(base), np.nan)
+            for part in parts:
+                errors = part.result()[2]
+                held = np.where(np.isfinite(errors), errors, held)
+            fitted.append((*whole.result()[:2], held))
 
     # From here on it's the app's own render that counts.
     colors = np.concatenate([base] + [p[key] for _, p in taken for key in ("base", "area_base")])
@@ -372,7 +380,7 @@ def fit(camera):
     scores = {}
     for i, look in enumerate(camera.looks):
         params, promised, held = fitted[i]
-        row = {"heldOut": per_scene(np.where(held == 0, np.nan, held), scene)}
+        row = {"heldOut": per_scene(held, scene)}
         for kind, picture in (("none", rendered[-1]), ("current", rendered[i]), ("new", rendered[len(camera.looks) + i])):
             parts = np.split(color.lab(np.clip(picture, 0, 1)), splits)
             errors = color.delta_e(targets[i], parts[0])
