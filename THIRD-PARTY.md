@@ -44,7 +44,7 @@ These run on the developer's Mac and aren't part of the app:
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (MIT) generates the Xcode project.
 - PyTorch, coremltools, NumPy, diffusers, transformers, accelerate, safetensors, huggingface_hub and scikit-learn convert the models. `scripts/fetch-models.sh` installs pinned versions into a temporary environment with [uv](https://docs.astral.sh/uv/) and deletes it afterwards.
 
-- `scripts/calibrate-looks.sh` fits the built-in camera looks (docs/LOOK-CALIBRATION.md). It installs NumPy, Pillow and rawpy into `build/`, and downloads the X-T5 film simulation measurements of [LightCraft](https://github.com/storytold/lightcraft) (MIT or Apache-2.0) and CC0 sample RAWs from [raw.pixls.us](https://raw.pixls.us). The meaning of Sony's look tags comes from the documentation of [sony-look-bridge](https://github.com/751K/sony-look-bridge) (MIT). None of it is stored in this repo.
+- `scripts/calibrate-looks.sh` fits the built-in camera looks (docs/LOOK-CALIBRATION.md). It installs NumPy, Pillow and rawpy into `build/`, and downloads the X-T5 film simulation measurements of [LightCraft](https://github.com/storytold/lightcraft) (MIT or Apache-2.0) CC0 sample RAWs from [raw.pixls.us](https://raw.pixls.us), and photos shared under Creative Commons on [discuss.pixls.us](https://discuss.pixls.us) (listed with their threads and licenses in `scripts/looks/cameras/`). The meaning of Sony's look tags comes from the documentation of [sony-look-bridge](https://github.com/751K/sony-look-bridge) (MIT). None of it is stored in this repo, except `scripts/looks/scenes.npz`: loose color samples from 137 of the CC0 files (`scenes.json` lists them).
 
 ## Trademarks
 

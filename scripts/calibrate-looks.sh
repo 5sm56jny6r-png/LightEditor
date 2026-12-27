@@ -1,12 +1,13 @@
 #!/bin/bash
 # Fits the built-in camera looks to what the cameras really produce, from sample RAWs.
 #
-#   scripts/calibrate-looks.sh sony            everything: download, validate, fit, report
-#   scripts/calibrate-looks.sh fujifilm fit    one step (fetch, validate, fit or report)
+#   scripts/calibrate-looks.sh sony            everything: photos, fit, report
+#   scripts/calibrate-looks.sh fujifilm fit    one step (photos, fit or report)
 #
-# Needs uv and exiftool (brew install uv exiftool). Downloads about 1 GB of sample RAWs per
-# brand into ~/Library/Caches/LightEditor-looks (LOOKS_CACHE changes that). Results go to
-# build/looks/<camera>/. See docs/LOOK-CALIBRATION.md.
+# Needs uv and exiftool (brew install uv exiftool). `photos` downloads about 1 to 2 GB of sample
+# RAWs per brand into ~/Library/Caches/LightEditor-looks (LOOKS_CACHE changes that), a few at a
+# time, and deletes them once measured. Results go to build/looks/<camera>/. See
+# docs/LOOK-CALIBRATION.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
