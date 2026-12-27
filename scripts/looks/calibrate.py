@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Fits the built-in camera looks to what the cameras really produce.
 
-    calibrate.py CAMERA fetch       download the sample RAWs and check their hashes
-    calibrate.py CAMERA validate    how close the reference pictures are to the camera's JPEGs
-    calibrate.py CAMERA fit         fit every look, and score it against the current preset
+    calibrate.py CAMERA photos      download the sample RAWs one by one, check our picture of each
+                                    against the camera's JPEG, and keep small results of it
+    calibrate.py CAMERA fit         fit every look, and score it on photos the fit didn't see
     calibrate.py CAMERA report      side-by-side pictures, and the presets as Swift
-    calibrate.py CAMERA all         the four in order
+    calibrate.py CAMERA all         the three in order
 
 CAMERA is a file in scripts/looks/cameras/. docs/LOOK-CALIBRATION.md explains the method and
 how to add a camera. Run it through `just calibrate-looks`, which sets up Python.
@@ -17,16 +17,19 @@ import os
 import subprocess
 import sys
 import urllib.request
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
+import grade   # first: it keeps NumPy to one thread per process
 import numpy as np
+import rawpy
 
 import chart
 import color
-import report
 import fuji
 import rawbins
+import report
+import scenes
 import sony
 
 HERE = Path(__file__).resolve().parent
@@ -35,9 +38,14 @@ CACHE = Path(os.environ.get("LOOKS_CACHE", Path.home() / "Library/Caches/LightEd
 FIXTURES = Path(os.environ.get("EDITORCORE_RAW_FIXTURES", ROOT / "Fixtures"))
 # References and renders are compared on this grid; a cell is averaged to one color.
 LONG_EDGE, CELL = 480, 6
-CELLS_PER_SCENE = 260
-# The chart counts as much as this many photos.
-CHART_WEIGHT = 3
+# Colors kept per photo: spread over what the photo has, and at random, as it looks.
+SPREAD, AREA = 260, 500
+# The chart counts as much as this many scenes.
+CHART_WEIGHT = 4
+# Climbs per look from different places, and how many parts the scenes are held out in.
+STARTS, FOLDS = 3, 4
+# RAWs on disk at a time.
+BATCH = 6
 AGENT = "look-calibration/1.0"
 
 
@@ -50,25 +58,17 @@ class Camera:
         self.model = self.info["model"]
         self.looks = self.info["looks"]
         self.monochrome = set(self.info.get("monochrome", []))
-
-    def path(self, sample):
-        """Where a sample's RAW is: the repo's fixtures, or the download cache."""
-        if "fixture" in sample:
-            return FIXTURES / sample["fixture"]
-        return CACHE / sample.get("file", f"{sample['name']}.{self.info['extension']}")
-
-    def samples(self, use=None):
-        """The samples on disk, optionally only those for `use` ("fit" or "validate")."""
-        for sample in self.info["samples"]:
-            if use and use not in sample.get("use", ["fit", "validate"]):
-                continue
-            if self.path(sample).exists():
-                yield sample
-            else:
-                print(f"  {sample['name']}: not on disk, skipped" + (f" ({sample['source']})" if "source" in sample else ""))
+        self.extension = self.info["extension"]
 
     def measurements(self):
-        return CACHE / self.info["measurements"]["file"] if "measurements" in self.info else None
+        return self.cached(self.info["measurements"]) if "measurements" in self.info else None
+
+    def cached(self, item):
+        """A file that stays in the download cache."""
+        path = CACHE / item["file"]
+        if not path.exists():
+            download(item["url"], path, item["sha256"])
+        return path
 
 
 def as_shot(model, path, look, measurements):
@@ -93,206 +93,324 @@ def crop_to(image, aspect):
     return image[(height - n) // 2:(height - n) // 2 + n]
 
 
-# --- fetch ---
-
-def sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as file:
-        while block := file.read(1 << 20):
+def download(url, path, sha256):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    digest, part = hashlib.sha256(), path.with_suffix(".part")
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=120) as response, open(part, "wb") as file:
+        while block := response.read(1 << 20):
+            file.write(block)
             digest.update(block)
-    return digest.hexdigest()
+    if digest.hexdigest() != sha256:
+        part.unlink()
+        raise ValueError(f"{url} has the hash {digest.hexdigest()}, not {sha256}")
+    part.rename(path)
 
 
-def fetch(camera):
-    wanted = [(s["url"], camera.path(s), s["sha256"]) for s in camera.info["samples"] if "url" in s]
-    if "measurements" in camera.info:
-        wanted.append((camera.info["measurements"]["url"], camera.measurements(), camera.info["measurements"]["sha256"]))
-    failed = 0
-    for url, path, digest in wanted:
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            part = path.with_suffix(".part")
-            request = urllib.request.Request(url, headers={"User-Agent": AGENT})
-            with urllib.request.urlopen(request, timeout=120) as response, open(part, "wb") as file:
-                while block := response.read(1 << 20):
-                    file.write(block)
-            part.rename(path)
-        good = sha256(path) == digest
-        failed += not good
-        print(f"  {'ok ' if good else 'BAD'} {path.name}")
-    if failed:
-        sys.exit(f"{failed} files don't match their hash; delete them and fetch again")
-
-
-# --- validate ---
-
-def _validate(job):
-    model, path, look, measurements = job
-    camera = rawbins.camera_jpeg(path)
-    width, height = grid_size(camera.shape)
-    made = crop_to(as_shot(model, path, look, measurements), camera.shape[1] / camera.shape[0])
-    shot, made = (color.blocks(color.shrink(image, width, height), CELL) for image in (camera, made))
-    usable = shot.max(-1) < 0.97
-    p, q = color.lab(shot)[usable], color.lab(made)[usable]
-    error = color.delta_e(p, q)
-    return error.mean(), np.median(error), np.percentile(error, 95), (q - p).mean(0)
-
-
-def validate(camera):
-    """Renders each RAW in the look it was shot in and compares with its embedded JPEG."""
-    if camera.model == "jpeg":
-        print("  the references are the camera's own JPEGs; nothing to validate")
-        return
-    samples = [s for s in camera.samples("validate") if s.get("look")]
-    jobs = [(camera.model, camera.path(s), s["look"], camera.measurements()) for s in samples]
-    rows = []
-    with ProcessPoolExecutor(max_workers=6) as pool:
-        for sample, (mean, median, high, bias) in zip(samples, pool.map(_validate, jobs)):
-            rows.append({"name": sample["name"], "look": sample["look"], "mean": mean, "median": median, "p95": high, "bias": bias.tolist(), "note": sample.get("note", "")})
-            print(f"  {sample['name']:24} {sample['look']:21} ΔE00 mean {mean:5.2f} median {median:5.2f} p95 {high:5.2f}"
-                  f"   ΔL {bias[0]:+5.1f} Δa {bias[1]:+5.1f} Δb {bias[2]:+5.1f}  {sample.get('note', '')}")
-    (camera.work / "validation.json").write_text(json.dumps(rows, indent=1))
-
-
-# --- fit ---
+# --- the app ---
 
 def swift(camera, job):
     """Runs one step of LookCalibrationTests: the app's own decoder and render graph."""
     (camera.work / "job.json").write_text(json.dumps(job))
-    package = ["--package-path", str(ROOT / "Packages/EditorCore")]
-    subprocess.run(["swift", "build", "--build-tests", *package], check=True, stdout=subprocess.DEVNULL)
-    result = subprocess.run(["swift", "test", "--skip-build", *package, "--filter", "LookCalibrationTests"],
+    command = ["--package-path", str(ROOT / "Packages/EditorCore")]
+    subprocess.run(["swift", "build", "--build-tests", *command], check=True, stdout=subprocess.DEVNULL)
+    result = subprocess.run(["swift", "test", "--skip-build", *command, "--filter", "LookCalibrationTests"],
                             env={**os.environ, "LOOK_CALIBRATION": str(camera.work)}, capture_output=True, text=True)
     if result.returncode:
         sys.exit(result.stdout[-4000:] + result.stderr[-4000:])
 
 
-def _references(job):
-    """The RAW in every look on the grid, and which cells the sensor clipped."""
-    model, path, looks, measurements, width, height, out = job
+def floats(path, shape):
+    return np.fromfile(path, np.float32).reshape(*shape, 4)[..., :3]
+
+
+def render_colors(camera, colors, presets):
+    """Loose colors (linear sRGB) through the app with each preset, unclipped."""
+    width = 256
+    height = -(-len(colors) // width)
+    padded = np.zeros((height * width, 4), "<f4")
+    padded[:len(colors), :3], padded[:, 3] = colors, 1
+    padded.tofile(camera.work / "colors.base")
+    names = [f"variant{i}" for i in range(len(presets))]
+    for name, params in zip(names, presets):
+        # Grain and clarity work on a picture, not on loose colors.
+        alone = {k: v for k, v in params.items() if "grain" not in k and k != "light.clarity"}
+        (camera.work / f"{name}.json").write_text(json.dumps(alone))
+    swift(camera, {"step": "render", "pictures": [{"name": "colors", "width": width, "height": height}],
+                   "variants": [{"name": name, "params": f"{name}.json"} for name in names]})
+    rendered = [floats(camera.work / f"colors~{name}.out", (height * width,))[:len(colors)].astype(float) for name in names]
+    for name in names:
+        (camera.work / f"{name}.json").unlink()
+        (camera.work / f"colors~{name}.out").unlink()
+    return rendered
+
+
+# --- photos ---
+
+def _measure(job):
+    """What one RAW's sensor data says: how close our picture of it is to the camera's JPEG,
+    and the photo in every look on the grid."""
+    model, path, sample, looks, measurements, width, height = job
     fitted = lambda image: color.shrink(crop_to(image, width / height), width, height)
+    row, jpeg = None, fitted(rawbins.camera_jpeg(path))
+    if sample.get("look") and model != "jpeg":
+        shot, made = color.blocks(jpeg, CELL), color.blocks(fitted(as_shot(model, path, sample["look"], measurements)), CELL)
+        usable = shot.max(-1) < 0.97
+        p, q = color.lab(shot)[usable], color.lab(made)[usable]
+        error = color.delta_e(p, q)
+        row = [error.mean(), np.median(error), np.percentile(error, 95), *(q - p).mean(0)]
+    if not scored(sample):
+        return row, None, None
     raw = rawbins.camera_rgb(path)[0]
     clipped = color.blocks(fitted((raw.max(-1, keepdims=True) > 0.9).astype(float)), CELL)[..., 0] > 0.01
     if model == "jpeg":
-        images = [fitted(rawbins.camera_jpeg(path))]
+        pictures = [jpeg if look == sample["look"] else None for look in looks]
     elif model == "sony":
         light = fitted(sony.sensor(path))
-        images = [sony.render(path, look, light=light) for look in looks]
+        pictures = [sony.render(path, look, light=light) for look in looks]
     else:
         light = fitted(fuji.sensor(path, measurements, lens=False))
-        images = [fuji.render(look, measurements, light) for look in looks]
+        pictures = [fuji.render(look, measurements, light) for look in looks]
     missing = np.full((height, width, 3), np.nan)
-    np.savez(out, clipped=clipped, images=np.array([missing if i is None else i for i in images], np.float32))
+    return row, np.array([missing if p is None else p for p in pictures], np.float32), clipped
 
 
-def pick_cells(base, images, clipped, seed):
-    """Flat, unclipped cells spread over the scene's colors: a plain sample would be mostly
-    gray wall. Returns their indices."""
-    def cells(image):
-        h, w = image.shape[0] // CELL, image.shape[1] // CELL
-        return image.reshape(h, CELL, w, CELL, -1).transpose(0, 2, 1, 3, 4).reshape(h * w, CELL * CELL, -1)
-    tones = cells(color.srgb_encode(base))
-    spread = tones.std(1).max(-1)
-    lab = color.lab(cells(images[0]).mean(1))
-    usable = ~clipped.reshape(-1) & (spread < 0.05)
-    bins = (lab // np.array([12, 14, 14])).astype(int)
-    order = np.random.default_rng(seed).permutation(len(bins))
-    # Round robin over color bins: every bin's first cell, then every bin's second, …
-    seen, rank = {}, np.full(len(bins), 1 << 30)
-    for index in order:
-        if usable[index]:
-            key = tuple(bins[index])
-            rank[index] = seen[key] = seen.get(key, -1) + 1
-    picked = np.argsort(rank, kind="stable")[:min(CELLS_PER_SCENE, usable.sum())]
-    return picked
+def scored(sample):
+    return sample.get("use") != "validate"
 
 
-def prepare(camera):
-    """Decodes every fitting RAW with the app and pairs its cells with every reference."""
-    samples = list(camera.samples("fit"))
-    raws = []
-    for sample in samples:
-        shape = rawbins.camera_jpeg(camera.path(sample)).shape
-        width, height = grid_size(shape)
-        path = camera.path(sample)
-        if sample.get("chart"):
-            path = camera.work / f"chart.{camera.info['extension']}"
-            if not path.exists():
-                chart.write(camera.path(sample), path)
-        raws.append({"name": sample["name"], "path": str(path), "width": width, "height": height})
-    missing = [r for r in raws if not (camera.work / f"{r['name']}.base").exists()]
-    if missing:
+def photos(camera):
+    """Every sample RAW, a few at a time: they're large, and only small results are kept."""
+    wanted = [s for s in camera.info["samples"] if not (camera.work / f"{s['name']}.photo.npz").exists()]
+    for start in range(0, len(wanted), BATCH):
+        batch, paths = [], {}
+
+        def get(sample):
+            if "fixture" in sample:
+                return FIXTURES / sample["fixture"]
+            path = CACHE / sample.get("file", f"{sample['name']}.{camera.extension}")
+            if not path.exists() and "url" in sample:
+                download(sample["url"], path, sample["sha256"])
+            return path
+        with ThreadPoolExecutor(3) as pool:
+            for sample, path in zip(wanted[start:start + BATCH], pool.map(get, wanted[start:start + BATCH])):
+                if path.exists():
+                    batch.append(sample)
+                    paths[sample["name"]] = path
+                else:
+                    print(f"  {sample['name']}: not on disk, skipped ({sample.get('source', path)})")
+        if not batch:
+            continue
+        sizes = {s["name"]: grid_size(rawbins.camera_jpeg(paths[s["name"]]).shape) for s in batch}
         # Reference pictures are made from the sensor's own frame; JPEGs have lens corrections.
-        swift(camera, {"step": "decode", "raws": missing, "lensCorrection": camera.model == "jpeg"})
-    looks = list(camera.looks)
-    jobs = [(camera.model, r["path"], looks, camera.measurements(), r["width"], r["height"], camera.work / f"{r['name']}.npz") for r in raws]
-    if camera.model == "jpeg":
-        jobs = [(m, p, [s["look"]], *rest) for (m, p, _, *rest), s in zip(jobs, samples)]
-    with ProcessPoolExecutor(max_workers=6) as pool:
-        list(pool.map(_references, jobs))
-    return samples, raws
+        swift(camera, {"step": "decode", "lensCorrection": camera.model == "jpeg", "raws": [
+            {"name": s["name"], "path": str(paths[s["name"]]), "width": sizes[s["name"]][0], "height": sizes[s["name"]][1]} for s in batch if scored(s)]})
+        jobs = [(camera.model, paths[s["name"]], s, camera.looks, camera.measurements(), *sizes[s["name"]]) for s in batch]
+        with ProcessPoolExecutor(BATCH) as pool:
+            for sample, (row, pictures, clipped) in zip(batch, pool.map(_measure, jobs)):
+                keep(camera, sample, sizes[sample["name"]], row, pictures, clipped)
+                if "url" in sample:
+                    paths[sample["name"]].unlink()
 
 
-def load(camera, raw):
-    base = np.fromfile(camera.work / f"{raw['name']}.base", np.float32).reshape(raw["height"], raw["width"], 4)[..., :3]
-    kept = np.load(camera.work / f"{raw['name']}.npz")
-    return base, kept["images"], kept["clipped"]
+def keep(camera, sample, size, row, pictures, clipped):
+    name, kept = sample["name"], {}
+    if row:
+        kept["validation"] = row
+        print(f"  {name:28} {sample['look']:21} ΔE00 to its JPEG: mean {row[0]:5.2f} median {row[1]:5.2f} p95 {row[2]:5.2f}"
+              f"   ΔL {row[3]:+5.1f} Δa {row[4]:+5.1f} Δb {row[5]:+5.1f}  {sample.get('note', '')}")
+    if pictures is not None:
+        width, height = size
+        base = floats(camera.work / f"{name}.base", (height, width))
+        labs = np.array([color.lab(color.blocks(p, CELL)).reshape(-1, 3) for p in pictures])
+        even = scenes.flat(color.srgb_encode(scenes.cells(base)))
+        shown = labs[camera.looks.index(sample["look"]) if camera.model == "jpeg" else 0]
+        usable = ~clipped.reshape(-1)
+        spread = scenes.spread(shown, usable & even, SPREAD, 1)
+        area = np.random.default_rng(1).permutation(np.flatnonzero(usable))[:AREA]
+        flat_base = color.blocks(base, CELL).reshape(-1, 3)
+        kept |= {"base": flat_base[spread], "targets": labs[:, spread], "area_base": flat_base[area], "area_targets": labs[:, area]}
+        if sample.get("show"):
+            kept |= {"pictures": pictures.astype(np.float16)}
+        else:
+            (camera.work / f"{name}.base").unlink()
+    np.savez_compressed(camera.work / f"{name}.photo.npz", **kept)
+
+
+# --- fit ---
+
+def injected(camera):
+    """The scenes of scenes.npz and the chart, seen by this camera: decoded colors, their
+    CIELAB in every look, and which scene each is from (-1 is the chart)."""
+    out = camera.work / "scenes.npz"
+    if out.exists() and out.stat().st_mtime > scenes.FILE.stat().st_mtime:
+        kept = np.load(out)
+        return kept["base"], kept["targets"], kept["scenes"]
+    template, measurements = camera.cached(camera.info["template"]), camera.measurements()
+    count = chart.COLUMNS * chart.ROWS
+    width, height = grid_size(rawbins.camera_jpeg(template).shape)
+    # Where the patches are, in the order their colors were given.
+    where = chart.cells()[np.argsort(chart.order())]
+
+    def patches(image):
+        return color.blocks(color.shrink(crop_to(image, width / height), width, height), CELL).reshape(-1, image.shape[-1])[where]
+
+    def sensor(path):
+        return sony.sensor(path) if camera.model == "sony" else fuji.sensor(path, measurements, lens=False)
+
+    def looked(look, light):
+        return sony.render(template, look, light=light) if camera.model == "sony" else fuji.render(look, measurements, light)
+
+    # The chart's known light against what the sensor made of it: from light to sensor.
+    path = camera.work / f"chart.{camera.extension}"
+    chart.write(template, path)
+    to_sensor = np.linalg.lstsq(chart.chart_light(), patches(sensor(path)), rcond=None)[0]
+    with rawpy.imread(str(template)) as raw:
+        reach = chart.camera_from_light(raw)
+    light, scene = [], []
+    for index, (colors, sample, lightness) in enumerate(scenes.load()):
+        # Exposed so that this camera's picture is as bright as the photographer's.
+        low, high = -6.0, 5.0
+        for _ in range(16):
+            stops = (low + high) / 2
+            seen = np.median(color.lab(looked(camera.looks[0], (sample * 2**stops @ to_sensor)[None])[0])[:, 0])
+            low, high = (stops, high) if seen < min(max(lightness, 20), 70) else (low, stops)
+        colors = np.clip(colors * 2**stops, 0, None)
+        colors = colors[(colors @ reach).max(1) < 0.9]
+        light.append(colors)
+        scene += [index] * len(colors)
+    light, scene = np.concatenate(light), np.array(scene)
+    files = -(-len(light) // count)
+    filled = np.resize(light, (files * count, 3))
+
+    def reference(path):
+        seen = sensor(path)
+        return np.array([color.lab(patches(looked(look, seen))) for look in camera.looks])
+    bases, targets = [], []
+    for start in range(0, files + 1, BATCH):
+        paths = []
+        for i in range(start, min(start + BATCH, files + 1)):
+            paths.append(camera.work / (f"chart.{camera.extension}" if i == files else f"scenes{i}.{camera.extension}"))
+            if i < files:
+                chart.write(template, paths[-1], filled[i * count:(i + 1) * count])
+        swift(camera, {"step": "decode", "lensCorrection": False, "raws": [{"name": p.stem, "path": str(p), "width": width, "height": height} for p in paths]})
+        with ThreadPoolExecutor(3) as pool:
+            targets += list(pool.map(reference, paths))
+        for path in paths:
+            bases.append(color.blocks(floats(path.with_suffix(".base"), (height, width)), CELL).reshape(-1, 3)[where])
+            path.with_suffix(".base").unlink()
+            path.unlink()
+    used = np.r_[np.arange(len(light)), np.arange(files * count, (files + 1) * count)]
+    base, targets = np.concatenate(bases)[used], np.concatenate(targets, 1)[:, used]
+    scene = np.r_[scene, np.full(count, -1)]
+    np.savez(out, base=base, targets=targets, scenes=scene)
+    return base, targets, scene
+
+
+def measured(camera):
+    """[(sample, results of `photos`)] for the photos scores are for."""
+    found = []
+    for sample in camera.info["samples"]:
+        path = camera.work / f"{sample['name']}.photo.npz"
+        if scored(sample) and path.exists():
+            found.append((sample, np.load(path)))
+    return found
+
+
+def groups(camera, taken):
+    """Which scene each photo shows: photos of one scene are held out together."""
+    names = [s.get("scene", s["name"]) for s, _ in taken]
+    return [sorted(set(names)).index(name) for name in names]
+
+
+def _climb(job):
+    """One climb for one look: from start `seed`, without the scenes of `fold` if given.
+    Returns the preset, its objective, and its errors on the scenes left out."""
+    base, target, scene, monochrome, vibrance, seed, fold = job
+    known = np.isfinite(target[:, 0])
+    used = known & ((scene < 0) | (scene % FOLDS != fold)) if fold is not None else known
+    weights = 1 / np.bincount(scene[used] + 1)[scene[used] + 1]
+    weights[scene[used] < 0] *= CHART_WEIGHT
+    look = grade.Fit(base[used], target[used], weights, monochrome, vibrance)
+    values, objective = look.climb(look.start(seed))
+    params, held = look.params(values), np.full(len(base), np.nan)
+    out = known & ~used
+    if out.any():
+        held[out] = grade.Fit(base[out], target[out], np.ones(out.sum()), monochrome, vibrance).errors(params)
+    return params, objective, held, look.errors(params).mean()
 
 
 def fit(camera):
-    samples, raws = prepare(camera)
-    looks = list(camera.looks)
-    rows, targets, scenes, weights, groups = [], [], [], [], {}
-    for index, (sample, raw) in enumerate(zip(samples, raws)):
-        base, images, clipped = load(camera, raw)
-        picked = chart.cells() if sample.get("chart") else pick_cells(base, images, clipped, index)
-        rows.append(color.blocks(base, CELL).reshape(-1, 3)[picked])
-        lab = np.array([color.lab(color.blocks(image, CELL)).reshape(-1, 3)[picked] for image in images])
-        if camera.model == "jpeg":
-            full = np.full((len(looks), len(picked), 3), np.nan)
-            full[looks.index(sample["look"])] = lab[0]
-            lab = full
-        targets.append(lab)
-        # Photos of one scene count once, together, and are held out together. The chart (-1)
-        # is never held out: scores are for photos.
-        scene = -1 if sample.get("chart") else groups.setdefault(sample.get("scene", sample["name"]), len(groups))
-        scenes += [scene] * len(picked)
-        weights += [1 / len(picked)] * len(picked)
-    base, targets, scenes, weights = np.concatenate(rows), np.concatenate(targets, 1), np.array(scenes), np.array(weights)
-    if camera.model != "jpeg":
-        for scene in set(scenes.tolist()):
-            weights[scenes == scene] *= (CHART_WEIGHT if scene < 0 else 1) / weights[scenes == scene].sum()
-    np.concatenate([base, np.ones((len(base), 1))], 1).astype("<f4").tofile(camera.work / "cells.base")
-    np.savez(camera.work / "cells.npz", base=base, targets=targets, scenes=scenes, weights=weights)
-    entries = []
-    for index, look in enumerate(looks):
-        known = np.isfinite(targets[index, :, 0])
-        np.nan_to_num(targets[index]).astype("<f4").tofile(camera.work / f"cells-{index}.lab")
-        (weights * known).astype("<f4").tofile(camera.work / f"cells-{index}.weight")
-        entries.append({"name": look, "target": f"cells-{index}.lab", "weights": f"cells-{index}.weight", "monochrome": look in camera.monochrome})
-    print(f"  {len(base)} colors from {len(raws)} photos of {len(groups)} scenes")
-    swift(camera, {"step": "fit", "looks": entries, "base": "cells.base", "scenes": scenes.tolist(), "folds": min(5, len(groups))})
+    taken = measured(camera)
+    if camera.model == "jpeg":
+        # Each photo shows one look, so the photos themselves are what there is to fit.
+        base = np.concatenate([p["base"] for _, p in taken])
+        targets = np.concatenate([p["targets"] for _, p in taken], 1)
+        scene = np.repeat(groups(camera, taken), [len(p["base"]) for _, p in taken])
+    else:
+        base, targets, scene = injected(camera)
+    print(f"  {len(base)} colors from {len(set(scene.tolist()) - {-1})} scenes")
+    swift(camera, {"step": "current", "looks": camera.looks})
+    current = [json.loads((camera.work / f"{look}.current.json").read_text()) for look in camera.looks]
+    vibrance = grade.Vibrance(render_colors(camera, grade.Vibrance.colors(), [{"color.vibrance": a} for a in grade.Vibrance.AMOUNTS]))
+    folds = [f for f in range(FOLDS) if ((scene >= 0) & (scene % FOLDS == f)).any()]
+    runs = [(seed, None) for seed in range(STARTS)] + ([(0, fold) for fold in folds] if len(folds) > 1 else [])
+    fitted = []
+    with ProcessPoolExecutor(max(os.cpu_count() - 2, 1)) as pool:
+        climbs = [[pool.submit(_climb, (base, targets[i], scene, look in camera.monochrome, vibrance, *run)) for run in runs] for i, look in enumerate(camera.looks)]
+        for climb in climbs:
+            found = [c.result() for c in climb]
+            params, _, _, promised = min(found[:STARTS], key=lambda f: f[1])
+            held = np.array([f[2] for f in found[STARTS:]] or [np.full(len(base), np.nan)])
+            fitted.append((params, promised, np.where(np.isfinite(held), held, 0).sum(0) / np.maximum(np.isfinite(held).sum(0), 1) if len(folds) > 1 else held[0]))
+
+    # From here on it's the app's own render that counts.
+    colors = np.concatenate([base] + [p[key] for _, p in taken for key in ("base", "area_base")])
+    rendered = render_colors(camera, colors, current + [f[0] for f in fitted] + [{}])
+    splits = np.cumsum([len(base)] + [len(p[key]) for _, p in taken for key in ("base", "area_base")])[:-1]
+    aimed = np.array([s.get("camera") in camera.info.get("bodies", [s.get("camera")]) for s, _ in taken])
+    scores = {}
+    for i, look in enumerate(camera.looks):
+        params, promised, held = fitted[i]
+        row = {"heldOut": per_scene(np.where(held == 0, np.nan, held), scene)}
+        for kind, picture in (("none", rendered[-1]), ("current", rendered[i]), ("new", rendered[len(camera.looks) + i])):
+            parts = np.split(color.lab(np.clip(picture, 0, 1)), splits)
+            errors = color.delta_e(targets[i], parts[0])
+            if kind == "new" and abs(np.nanmean(errors) - promised) > 0.05:
+                sys.exit(f"{look}: the app renders the fitted preset at ΔE {np.nanmean(errors):.2f}, grade.py at {promised:.2f}. Did GradeGraph change?")
+            row[kind] = per_scene(errors, scene)
+            for key, at in (("targets", 1), ("area_targets", 2)):
+                photo = [np.nanmean(color.delta_e(p[key][i], parts[at + 2 * n])) if np.isfinite(p[key][i]).any() else np.nan for n, (_, p) in enumerate(taken)]
+                row[f"{kind}_{key}"] = photo
+        scores[look] = row
+        (camera.work / f"{look}.new.json").write_text(json.dumps(params))
+        (camera.work / f"{look}.old.json").write_text(json.dumps(current[i]))
+    (camera.work / "scores.json").write_text(json.dumps({"photos": [s["name"] for s, _ in taken], "aimed": aimed.tolist(), "looks": scores}, indent=1))
     print_scores(camera)
 
 
-def results(camera):
-    for look in camera.looks:
-        result = json.loads((camera.work / f"{look}.fit.json").read_text())
-        yield look, result
+def per_scene(errors, scene):
+    """Mean ΔE of the scenes, each counting once, without the chart."""
+    known = np.isfinite(errors) & (scene >= 0)
+    if not known.any():
+        return None
+    count = np.bincount(scene[known])
+    return float((np.bincount(scene[known], errors[known])[count > 0] / count[count > 0]).mean())
 
 
 def print_scores(camera):
-    kept = np.load(camera.work / "cells.npz")
-    photos = kept["scenes"] >= 0
-    print(f"  mean ΔE00 to the camera   {'no preset':>10} {'current':>8} {'new':>6} {'held out':>9} {'chart now':>10} {'chart new':>10}")
-    for index, (look, result) in enumerate(results(camera)):
-        weights = kept["weights"] * np.isfinite(kept["targets"][index, :, 0])
-        def mean(key, of=photos):
-            return np.average(result[key], weights=weights * of) if result.get(key) and (weights * of).sum() else float("nan")
-        print(f"  {look:25} {mean('plain'):10.2f} {mean('start'):8.2f} {mean('fitted'):6.2f} {mean('heldOut'):9.2f} {mean('start', ~photos):10.2f} {mean('fitted', ~photos):10.2f}")
+    """Scenes: colors spread over what each scene has. Photos: real ones by the aimed-at
+    bodies, which no fit saw; their spread colors, and all of the picture."""
+    kept = json.loads((camera.work / "scores.json").read_text())
+    aimed = np.array(kept["aimed"], bool)
+    mean = lambda values, of: np.nanmean(np.array(values, float)[of]) if of.any() and np.isfinite(np.array(values, float)[of]).any() else np.nan
+    print(f"  mean ΔE00 to the camera | {len(aimed)} photos, {aimed.sum()} by the bodies the looks are for")
+    print(f"  {'':22} |      scenes: none current   new held out | photos: current  new | whole picture: current  new | other bodies: current  new")
+    for look, row in kept["looks"].items():
+        numbers = [mean(row[f"{kind}_{key}"], of) for key, of in (("targets", aimed), ("area_targets", aimed), ("area_targets", ~aimed)) for kind in ("current", "new")]
+        print(f"  {look:22} | {row['none']:17.2f} {row['current']:7.2f} {row['new']:5.2f} {row['heldOut'] or np.nan:8.2f} | {numbers[0]:15.2f} {numbers[1]:4.2f} | {numbers[2]:22.2f} {numbers[3]:4.2f} | {numbers[4]:21.2f} {numbers[5]:4.2f}")
 
 
-COMMANDS = {"fetch": fetch, "validate": validate, "fit": fit, "report": lambda camera: report.write(camera, swift, load, grid_size)}
+COMMANDS = {"photos": photos, "fit": fit, "report": lambda camera: report.write(camera, swift, floats)}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

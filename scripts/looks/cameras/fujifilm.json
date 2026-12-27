@@ -29,27 +29,23 @@
   "Monochrome",
   "Sepia"
  ],
+ "bodies": [
+  "X-T5"
+ ],
+ "template": {
+  "camera": "X-T5",
+  "url": "https://raw.pixls.us/getfile.php/6124/nice/Fujifilm%20-%20X-T5%20-%2014bit%2014bit%20uncompressed%20(3:2).RAF",
+  "sha256": "8695176eec781eb0baa2d03cfcd4bf9b5884efb49b9455ab88406f14dda437fc",
+  "file": "samples/chart-fujifilm.raf"
+ },
  "samples": [
-  {
-   "name": "chart",
-   "camera": "X-T5",
-   "url": "https://raw.pixls.us/getfile.php/6124/nice/Fujifilm%20-%20X-T5%20-%2014bit%2014bit%20uncompressed%20(3:2).RAF",
-   "sha256": "8695176eec781eb0baa2d03cfcd4bf9b5884efb49b9455ab88406f14dda437fc",
-   "file": "samples/chart-fujifilm.raf",
-   "chart": true,
-   "use": [
-    "fit"
-   ]
-  },
   {
    "name": "DSCF2030",
    "camera": "X-T5",
    "look": "Nostalgic Neg.",
    "fixture": "DSCF2030.raf",
    "note": "DR400: Apple's decode comes out stops too dark",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "x-h2-6001",
@@ -133,10 +129,6 @@
    "file": "bracket/provia-standard.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "fit",
-    "validate"
-   ],
    "show": true
   },
   {
@@ -146,9 +138,7 @@
    "file": "bracket/velvia-vivid.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-astia-soft",
@@ -157,9 +147,7 @@
    "file": "bracket/astia-soft.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-classic-chrome",
@@ -168,9 +156,7 @@
    "file": "bracket/classic-chrome.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-classic-neg",
@@ -179,9 +165,7 @@
    "file": "bracket/classic-neg.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-nostalgic-neg",
@@ -190,9 +174,7 @@
    "file": "bracket/nostalgic-neg.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-pro-neg-hi",
@@ -201,9 +183,7 @@
    "file": "bracket/pro-neg-hi.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-pro-neg-std",
@@ -212,9 +192,7 @@
    "file": "bracket/pro-neg-std.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-eterna-cinema",
@@ -223,9 +201,7 @@
    "file": "bracket/eterna-cinema.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-eterna-bleach-bypass",
@@ -234,9 +210,7 @@
    "file": "bracket/eterna-bleach-bypass.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-reala-ace",
@@ -245,9 +219,7 @@
    "file": "bracket/reala-ace.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
   },
   {
    "name": "bracket-sepia",
@@ -256,9 +228,70 @@
    "file": "bracket/sepia.RAF",
    "scene": "bracket",
    "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
-   "use": [
-    "validate"
-   ]
+   "use": "validate"
+  },
+  {
+   "name": "x-t5-playraw-49482",
+   "camera": "X-T5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/9/9/9909afd1fec92624f4bf5b8c379b4a286308cdbe.RAF",
+   "sha256": "6c4243fe514653b8dafdda3691656b20453bd0c394bf20834bf72c969d73432e",
+   "file": "samples/x-t5-playraw-49482.raf",
+   "source": "https://discuss.pixls.us/t/49482",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "x-t5-playraw-51331",
+   "camera": "X-T5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/1/9/19696197db11cfac68e67eb08afb0211ca3904b5.RAF",
+   "sha256": "0e100c89b0a46415526f9eaae0befe35fd3f648388046d76f2b80f9d615ed8e1",
+   "file": "samples/x-t5-playraw-51331.raf",
+   "source": "https://discuss.pixls.us/t/51331",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "x-t5-playraw-55828-dscf5260",
+   "camera": "X-T5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/e/7/e7091f98f18e94ffd1dfeaa62448d6ec5eb65f22.RAF",
+   "sha256": "6d1d9ae32ca6296a61c3c064331fe56850bda29793eff542a0ce4defa7da6505",
+   "file": "samples/x-t5-playraw-55828-dscf5260.raf",
+   "source": "https://discuss.pixls.us/t/55828",
+   "license": "CC-BY-NC-SA license"
+  },
+  {
+   "name": "x-t5-playraw-55828-dscf1994",
+   "camera": "X-T5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/0/a/0a64bef9ffe269af14d036191957c1d3dabe9f77.RAF",
+   "sha256": "15d41208a589dd3b64e7939a03cfc8314e82723a0353033781a575e365d4e14d",
+   "file": "samples/x-t5-playraw-55828-dscf1994.raf",
+   "source": "https://discuss.pixls.us/t/55828",
+   "license": "CC-BY-NC-SA license"
+  },
+  {
+   "name": "x-t5-playraw-57206",
+   "camera": "X-T5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/c/f/cf2cc000417989109294e3d6ee8cdb425dbda814.RAF",
+   "sha256": "439c88c52050d254fd92eda4a9a87a502cd484ddf1eea89e9b3723c1ebd10e5a",
+   "file": "samples/x-t5-playraw-57206.raf",
+   "source": "https://discuss.pixls.us/t/57206",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "x-t5-playraw-57847",
+   "camera": "X-T5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/4/2/425352f8926a88c80e307b6b01410b052326d036.RAF",
+   "sha256": "4570c238261343e224003bd1341582e79181fd5428593a97385d1fd1220ff4c7",
+   "file": "samples/x-t5-playraw-57847.raf",
+   "source": "https://discuss.pixls.us/t/57847",
+   "license": "see source"
+  },
+  {
+   "name": "x100vi-playraw-61083",
+   "camera": "X100VI",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/0/1/014879dafdef6dfb3994ee54f5fba80500032fa4.RAF",
+   "sha256": "91926df8605d975d7fe1427fb13b946c09ccc0155b84d4abc5e4a90efba444fd",
+   "file": "samples/x100vi-playraw-61083.raf",
+   "source": "https://discuss.pixls.us/t/61083",
+   "license": "see source"
   }
  ],
  "extra": {

@@ -28,8 +28,22 @@ def cells(columns=80):
     return np.array([(PATCH * row + 1) * columns + PATCH * column + 1 for row in range(ROWS) for column in range(COLUMNS)])
 
 
-def write(template, out):
-    """Writes the chart into a copy of `template`, an uncompressed RAW with 16-bit samples."""
+def chart_light():
+    """The chart as light: XYZ, where a white that fills the sensor is 1."""
+    return np.clip(linear_from_lab(colors()), 0, None) @ SRGB_TO_XYZ.T * EXPOSURE
+
+
+def camera_from_light(raw):
+    """The matrix from light (XYZ) to the share of the sensor's range it fills, as `light @ matrix`."""
+    balance = np.array(raw.camera_whitebalance[:3]) / raw.camera_whitebalance[1]
+    to_camera = raw.rgb_xyz_matrix[:3]
+    return (to_camera / (to_camera @ WHITE)[:, None] / balance[:, None]).T
+
+
+def write(template, out, light=None):
+    """Writes patches of `light` (the chart's own, by default) into a copy of `template`, an
+    uncompressed RAW with 16-bit samples."""
+    light = chart_light() if light is None else light
     data = bytearray(open(template, "rb").read())
     with rawpy.imread(str(template)) as raw:
         mosaic, filters, size = raw.raw_image, raw.raw_colors, raw.sizes
@@ -37,13 +51,11 @@ def write(template, out):
         at = data.find(mosaic[row].astype("<u2").tobytes()[400:1200]) - 400 - row * mosaic.shape[1] * 2
         assert at > 0, f"{template} isn't stored as plain 16-bit samples"
         black, white = raw.black_level_per_channel[0], raw.white_level
-        balance = np.array(raw.camera_whitebalance[:3]) / raw.camera_whitebalance[1]
-        to_camera = raw.rgb_xyz_matrix[:3]
+        matrix = camera_from_light(raw)
         filters = np.where(filters == 3, 1, filters).copy()
         # Only the picture itself changes: decoders measure black in the sensor's border.
         values = mosaic.copy()
-    xyz = np.clip(linear_from_lab(colors()), 0, None) @ SRGB_TO_XYZ.T
-    camera = np.clip(xyz @ to_camera.T / (to_camera @ WHITE), 0, None) * EXPOSURE / balance
+    camera = np.clip(light @ matrix, 0, 1)
     # A fixed shuffle, so neighbors differ and nothing in the decoder takes them for one object.
     camera = camera[order()].reshape(ROWS, COLUMNS, 3)
     pitch_x, pitch_y = size.crop_width * PATCH / 80, size.crop_height * PATCH / (80 * size.crop_height / size.crop_width)

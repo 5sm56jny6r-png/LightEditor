@@ -19,18 +19,17 @@
   "BW",
   "SE"
  ],
+ "bodies": [
+  "ILCE-7RM5",
+  "ILCE-7CR"
+ ],
+ "template": {
+  "camera": "ILCE-7RM5",
+  "url": "https://raw.pixls.us/getfile.php/6231/nice/Sony%20-%20ILCE-7RM5%20-%2014bit%2014bit%20uncompressed%20(3:2).ARW",
+  "sha256": "8918ba274f0919be4f9902f9eebcab4663445ebe441d22fb48f3f328198ac2ee",
+  "file": "samples/chart-sony.arw"
+ },
  "samples": [
-  {
-   "name": "chart",
-   "camera": "ILCE-7RM5",
-   "url": "https://raw.pixls.us/getfile.php/6231/nice/Sony%20-%20ILCE-7RM5%20-%2014bit%2014bit%20uncompressed%20(3:2).ARW",
-   "sha256": "8918ba274f0919be4f9902f9eebcab4663445ebe441d22fb48f3f328198ac2ee",
-   "file": "samples/chart-sony.arw",
-   "chart": true,
-   "use": [
-    "fit"
-   ]
-  },
   {
    "name": "DSC04319",
    "camera": "ILCE-7RM5",
@@ -206,6 +205,141 @@
    "url": "https://raw.pixls.us/getfile.php/8845/nice/Sony%20-%20ILCE-7M5%20-%2014bit%20(4:3).ARW",
    "sha256": "8c35cd1ab0ca36b487ae50ae5e0333a8e967122700fce5678e1e5b97561896a4",
    "file": "samples/ilce-7m5-8845.arw"
+  },
+  {
+   "name": "ilce-7m4-playraw-44945-dsc09334",
+   "camera": "ILCE-7M4",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/d/c/dc4def64465f4ae038e4cbb0cb7c207f3eb0d7d5.ARW",
+   "sha256": "7a5cbb91ba07b28955382ca14fe835d3e7aa35b93a1e5022f04c80f7ec968cfc",
+   "file": "samples/ilce-7m4-playraw-44945-dsc09334.arw",
+   "source": "https://discuss.pixls.us/t/44945",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7m4-playraw-44945-dsc09187",
+   "camera": "ILCE-7M4",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/1/5/15e131f3a7e120ef7c60a3725225fd87728ad3a1.ARW",
+   "sha256": "0561e455b5029b3bcde6ca1e1bd473bd26b32da5d48040f6c70e2bf1b7fba3b9",
+   "file": "samples/ilce-7m4-playraw-44945-dsc09187.arw",
+   "source": "https://discuss.pixls.us/t/44945",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7m4-playraw-44945-dsc09291",
+   "camera": "ILCE-7M4",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/d/c/dc81b9c0864cffd8e9d7b5bd015c2345c6d0d452.ARW",
+   "sha256": "005748a06d468babcda114466cbc5ce7a6b53d6a9c2eea71d822ffbd6377b6be",
+   "file": "samples/ilce-7m4-playraw-44945-dsc09291.arw",
+   "source": "https://discuss.pixls.us/t/44945",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7m4-playraw-45242-dsc09914",
+   "camera": "ILCE-7M4",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/b/3/b3b286e8ae9f30b3b65d69ed1dfa132e5df5ca4d.ARW",
+   "sha256": "32f7462e40010ba3c2c16a447f02f61acbec4654c8d922cada813ca1072d8403",
+   "file": "samples/ilce-7m4-playraw-45242-dsc09914.arw",
+   "source": "https://discuss.pixls.us/t/45242",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7rm5-playraw-45820",
+   "camera": "ILCE-7RM5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/5/5/55a7aea8b52b94b952730064594ab1c4246180d4.ARW",
+   "sha256": "c67393a53da860234ef7f7849006871f9ef4b08ce30fee068f86d5a13af8edb5",
+   "file": "samples/ilce-7rm5-playraw-45820.arw",
+   "source": "https://discuss.pixls.us/t/45820",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7cm2-playraw-49026",
+   "camera": "ILCE-7CM2",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/c/c/ccd6ad9425c8260d50317841b35f5fdf807afee1.ARW",
+   "sha256": "4fa83964a5ec21cf19ca5040a198c9ce6c85a62ced08e9d5472f3c1e8f9bc529",
+   "file": "samples/ilce-7cm2-playraw-49026.arw",
+   "source": "https://discuss.pixls.us/t/49026",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7cm2-playraw-49060",
+   "camera": "ILCE-7CM2",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/6/b/6bacab90865be1318675d0271aeca1a747445300.ARW",
+   "sha256": "9410190cb7b36045c75288a1b0b343a74b5801cd1f4d8184bced7775765f7dde",
+   "file": "samples/ilce-7cm2-playraw-49060.arw",
+   "source": "https://discuss.pixls.us/t/49060",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7cm2-playraw-49337",
+   "camera": "ILCE-7CM2",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/2/1/215aa8fe8a626632a00b9862b7b20322cde2f840.ARW",
+   "sha256": "b40f38147fe0c9d14531b89589ca8eb4480ebf9d634ac1ce2ac68f2fc386631e",
+   "file": "samples/ilce-7cm2-playraw-49337.arw",
+   "source": "https://discuss.pixls.us/t/49337",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7cm2-playraw-49429",
+   "camera": "ILCE-7CM2",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/1/7/17a31b0fbb25895fdf2c6900490c1983e6024276.ARW",
+   "sha256": "7392986b2abcdcd035063bce5d4e7108ca7853a182fc5563fa2cd890c0971cce",
+   "file": "samples/ilce-7cm2-playraw-49429.arw",
+   "source": "https://discuss.pixls.us/t/49429",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-6700-playraw-50585",
+   "camera": "ILCE-6700",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/1/0/10581a4f1b8a2745f98ec7a2907eb1a557e84414.ARW",
+   "sha256": "ad26580c96a9cf7bb0d3301b57082bb1ed4b806a2b8290295d8e35cd3b8f8e6b",
+   "file": "samples/ilce-6700-playraw-50585.arw",
+   "source": "https://discuss.pixls.us/t/50585",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7rm5-playraw-50872",
+   "camera": "ILCE-7RM5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/3/b/3bc44a43fda2dd605ff86537a25d3bdc416ff87c.ARW",
+   "sha256": "322e454745cc29ab27586dba03e37623333db37806b741bbc4bbbf1c32e1d19b",
+   "file": "samples/ilce-7rm5-playraw-50872.arw",
+   "source": "https://discuss.pixls.us/t/50872",
+   "license": "see source"
+  },
+  {
+   "name": "ilce-7m5-playraw-59615",
+   "camera": "ILCE-7M5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/a/7/a73552b0b6309ce8afde94d886e8adcc8e79f386.ARW",
+   "sha256": "b3f87ce434d879e8f0a3edbd44bfc18a805000271e043765897cab5227294a9e",
+   "file": "samples/ilce-7m5-playraw-59615.arw",
+   "source": "https://discuss.pixls.us/t/59615",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-1-playraw-60282-dsc00636",
+   "camera": "ILCE-1",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/1/0/1026834290dd5f275581873e8001ef473b832171.ARW",
+   "sha256": "3ad41be5de8eafddf22dd9a93067bd742ac0cbc0e55f6cb7d5a9cbcdf36abc48",
+   "file": "samples/ilce-1-playraw-60282-dsc00636.arw",
+   "source": "https://discuss.pixls.us/t/60282",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7m5-playraw-61816",
+   "camera": "ILCE-7M5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/6/2/624f9e02a49626b0d0c9752906c5287c22d562cd.ARW",
+   "sha256": "ea47a46c44e3ce650bc796a66e0d88e4172aaffe8965b9f286096980b7063875",
+   "file": "samples/ilce-7m5-playraw-61816.arw",
+   "source": "https://discuss.pixls.us/t/61816",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
+  },
+  {
+   "name": "ilce-7m5-playraw-63620",
+   "camera": "ILCE-7M5",
+   "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/6/5/652a112bdebc92d2d6ea234e8fee20b35525ecff.ARW",
+   "sha256": "255d8f77e230b1d560a26f12b6306d1c1e888e4d1ca36890694b1f7444fa0fda",
+   "file": "samples/ilce-7m5-playraw-63620.arw",
+   "source": "https://discuss.pixls.us/t/63620",
+   "license": "Creative Commons, By-Attribution, Share-Alike"
   }
  ]
 }
