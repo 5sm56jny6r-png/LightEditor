@@ -249,7 +249,7 @@ final class FeatureTourTests: XCTestCase {
         XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
         pause(2)
         shot("original")
-        for look in ["Classic Chrome", "Classic Neg.", "Eterna", "Sepia", "ST", "PT", "NT", "VV", "VV2", "FL", "IN", "SH", "BW", "SE"] {
+        for look in ["Classic Chrome", "Classic Neg.", "Nostalgic Neg.", "Eterna", "Sepia", "ST", "PT", "NT", "VV", "VV2", "FL", "IN", "SH", "BW", "SE"] {
             let tile = element("preset.\(look)")
             // A row at a time, holding at the end so the panel doesn't coast past it.
             for _ in 0..<12 where !(tile.exists && tile.isHittable) {
