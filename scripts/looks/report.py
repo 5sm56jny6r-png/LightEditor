@@ -35,7 +35,7 @@ def write(camera, swift, floats):
                 pictures.append(floats(path, size))
                 path.unlink()
             target = color.lab(color.blocks(pictures[0], 6))
-            for column, (picture, title) in enumerate(zip(pictures, ("camera", "built-in", "new"))):
+            for column, (picture, title) in enumerate(zip(pictures, ("camera", "before", "new"))):
                 x, y = column * (width + gap), row * (height + label)
                 pixels = (color.srgb_encode(color.shrink(picture, width, height)) * 255).round().astype(np.uint8)
                 sheet.paste(Image.fromarray(pixels), (x, y + label))
@@ -62,7 +62,7 @@ def source(number, look, params, extra):
 
     def wheel(name):
         point = params.get(f"grade.{name}", {"x": 0, "y": 0})
-        return f"{name}: .init({round(point['x'], 2):g}, {round(point['y'], 2):g}, {value(f'grade.{name}.lum')})"
+        return f"{name}: .init({round(point['x'], 3):g}, {round(point['y'], 3):g}, {value(f'grade.{name}.lum')})"
 
     light = ", ".join(f"{k}: {value('light.' + k)}" for k in grade.LIGHT)
     keys = [("main", grade.MAIN), ("red", grade.RED), ("green", grade.GREEN), ("blue", grade.BLUE), ("luma", grade.LUMA)]

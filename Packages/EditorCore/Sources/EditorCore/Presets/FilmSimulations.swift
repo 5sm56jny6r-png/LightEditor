@@ -32,7 +32,7 @@ public enum FilmSimulations {
             hues: [-15, -23, -18, -3, -14, -11, -21, -22],
             saturations: [-1, -10, 0, 10, 10, 1, 1, -10],
             luminances: [-3, -6, -9, -6, 2, 11, 6, 6],
-            wheels: .init(shadows: .init(0.19, 0.18, -66), midtones: .init(0.1, 0.24, 10), highlights: .init(-0.15, 0.1, 8),
+            wheels: .init(shadows: .init(0.19, 0.176, -66), midtones: .init(0.104, 0.238, 10), highlights: .init(-0.148, 0.096, 8),
                           blending: 61, balance: -38)
         )),
         preset(2, "Velvia", CameraLook(
@@ -48,7 +48,7 @@ public enum FilmSimulations {
             hues: [-1, 5, -13, -5, -3, 2, -12, -26],
             saturations: [-5, -5, 9, 7, -2, 3, 10, -12],
             luminances: [-4, -3, -5, -6, 2, 7, 2, 3],
-            wheels: .init(shadows: .init(-0.03, -0.01, -43), midtones: .init(0.02, 0.04, 17), highlights: .init(-0.01, 0.19, 16),
+            wheels: .init(shadows: .init(-0.03, -0.008, -43), midtones: .init(0.02, 0.04, 17), highlights: .init(-0.014, 0.194, 16),
                           blending: 40, balance: -25)
         )),
         preset(3, "Astia", CameraLook(
@@ -64,7 +64,7 @@ public enum FilmSimulations {
             hues: [-18, -31, -22, 3, 9, -17, -27, -22],
             saturations: [1, -11, -7, 2, 14, 12, 1, -10],
             luminances: [-1, -3, -5, -5, -3, 3, 2, 3],
-            wheels: .init(shadows: .init(0.16, 0.23, -43), midtones: .init(0.25, 0.34, 14), highlights: .init(0.21, 0.17, 42),
+            wheels: .init(shadows: .init(0.162, 0.226, -43), midtones: .init(0.248, 0.336, 14), highlights: .init(0.21, 0.174, 42),
                           blending: 46, balance: -41)
         )),
         preset(4, "Classic Chrome", CameraLook(
@@ -80,7 +80,7 @@ public enum FilmSimulations {
             hues: [-16, -35, -36, -7, -8, -22, -26, -17],
             saturations: [0, -7, -3, -4, 10, -4, -9, -13],
             luminances: [-1, -7, -9, -5, 2, 18, 10, 6],
-            wheels: .init(shadows: .init(0.28, 0.32, -76), midtones: .init(0.08, 0.42, 6), highlights: .init(-0.31, 0.05, 41),
+            wheels: .init(shadows: .init(0.282, 0.318, -76), midtones: .init(0.08, 0.42, 6), highlights: .init(-0.314, 0.05, 41),
                           blending: 65, balance: -56)
         )),
         preset(5, "Classic Neg.", CameraLook(
@@ -96,7 +96,7 @@ public enum FilmSimulations {
             hues: [27, -14, -13, 42, 36, -2, 4, 54],
             saturations: [32, 25, 1, 2, 13, 10, -11, -26],
             luminances: [-5, -15, -28, -17, 18, 37, 38, 22],
-            wheels: .init(shadows: .init(0.13, -0.25, -75), midtones: .init(-0.21, 0.01, 12), highlights: .init(-0.13, -0.01, 26),
+            wheels: .init(shadows: .init(0.126, -0.252, -75), midtones: .init(-0.212, 0.012, 12), highlights: .init(-0.126, -0.014, 26),
                           blending: 49, balance: 8)
         )),
         preset(6, "Nostalgic Neg.", CameraLook(
@@ -112,7 +112,7 @@ public enum FilmSimulations {
             hues: [11, -19, -18, 0, 8, -30, -40, -6],
             saturations: [4, 1, 10, 16, 18, 12, -3, -23],
             luminances: [-10, -17, -16, -11, 2, 10, 6, 3],
-            wheels: .init(shadows: .init(0.07, 0.09, -43), midtones: .init(0.08, 0.36, 24), highlights: .init(-0.06, 0.04, 10),
+            wheels: .init(shadows: .init(0.072, 0.094, -43), midtones: .init(0.08, 0.356, 24), highlights: .init(-0.058, 0.042, 10),
                           blending: 59, balance: -95)
         )),
         preset(7, "Pro Neg. Hi", CameraLook(
@@ -128,7 +128,7 @@ public enum FilmSimulations {
             hues: [-21, -12, -25, -14, -22, -8, -22, -38],
             saturations: [-6, -12, 6, 7, 6, -1, 0, -6],
             luminances: [-4, -5, -9, -7, 0, 11, 7, 7],
-            wheels: .init(shadows: .init(0.29, 0.31, -79), midtones: .init(0.13, 0.2, 13), highlights: .init(-0.03, 0.12, 11),
+            wheels: .init(shadows: .init(0.292, 0.31, -79), midtones: .init(0.13, 0.198, 13), highlights: .init(-0.032, 0.124, 11),
                           blending: 56, balance: -5)
         )),
         preset(8, "Pro Neg. Std", CameraLook(
@@ -144,7 +144,7 @@ public enum FilmSimulations {
             hues: [-26, -13, -17, -13, -25, -14, -26, -35],
             saturations: [-9, -21, 2, 8, 5, -3, -1, -6],
             luminances: [-6, -7, -9, -5, 1, 11, 8, 6],
-            wheels: .init(shadows: .init(0.29, 0.28, -55), midtones: .init(0.18, 0.25, 13), highlights: .init(-0.06, 0.03, 7),
+            wheels: .init(shadows: .init(0.286, 0.282, -55), midtones: .init(0.184, 0.246, 13), highlights: .init(-0.06, 0.034, 7),
                           blending: 60, balance: -57)
         )),
         preset(9, "Eterna", CameraLook(
@@ -160,7 +160,7 @@ public enum FilmSimulations {
             hues: [-13, -20, -19, -9, -22, -18, -25, -16],
             saturations: [0, -13, 8, 12, 12, -5, -2, -7],
             luminances: [-6, -10, -11, -4, 5, 13, 8, 5],
-            wheels: .init(shadows: .init(0.27, 0.23, -47), midtones: .init(0.11, 0.29, 39), highlights: .init(-0.13, 0.08, 9),
+            wheels: .init(shadows: .init(0.27, 0.23, -47), midtones: .init(0.112, 0.29, 39), highlights: .init(-0.126, 0.082, 9),
                           blending: 60, balance: -68)
         )),
         preset(10, "Eterna Bleach Bypass", CameraLook(
@@ -176,7 +176,7 @@ public enum FilmSimulations {
             hues: [-13, -18, -29, -5, -2, -20, -5, -12],
             saturations: [19, 4, 17, 5, 0, -13, -18, -5],
             luminances: [-13, -21, -27, -6, 17, 29, 29, 14],
-            wheels: .init(shadows: .init(0.11, 0.18, -85), midtones: .init(-0.11, 0.14, 62), highlights: .init(-0.11, 0.02, 20),
+            wheels: .init(shadows: .init(0.112, 0.176, -85), midtones: .init(-0.106, 0.144, 62), highlights: .init(-0.112, 0.022, 20),
                           blending: 40, balance: -75)
         )),
         preset(11, "Reala Ace", CameraLook(
@@ -192,7 +192,7 @@ public enum FilmSimulations {
             hues: [-16, -16, -21, -17, -24, -16, -31, -34],
             saturations: [-1, -2, 10, 13, 2, 1, 3, -12],
             luminances: [-4, -8, -13, -10, -4, 3, 2, 6],
-            wheels: .init(shadows: .init(0.09, 0.06, -29), midtones: .init(0.01, 0.07, -28), highlights: .init(-0.13, 0.11, 12),
+            wheels: .init(shadows: .init(0.092, 0.062, -29), midtones: .init(0.014, 0.072, -28), highlights: .init(-0.126, 0.11, 12),
                           blending: 43, balance: 42)
         )),
         preset(12, "Acros", CameraLook(
@@ -229,7 +229,7 @@ public enum FilmSimulations {
                 blue: [0, 0.114, 0.278, 0.5, 0.708, 0.95, 1, 0.918, 1]
             ),
             saturation: -100, vibrance: 0,
-            wheels: .init(shadows: .init(-0.14, -0.05, 0), midtones: .init(0.53, 0.31, -22), highlights: .init(0.4, 0.24, 100),
+            wheels: .init(shadows: .init(-0.142, -0.052, 0), midtones: .init(0.534, 0.314, -22), highlights: .init(0.404, 0.238, 100),
                           blending: 46, balance: 91)
         ))
     ]

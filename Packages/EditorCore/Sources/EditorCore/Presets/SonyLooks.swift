@@ -46,7 +46,7 @@ public enum SonyLooks {
             hues: [-4, -19, -11, -1, -8, -21, -9, -30],
             saturations: [-9, 2, 14, 0, 1, 7, -3, -11],
             luminances: [-8, -7, -7, -10, 11, 6, 9, 9],
-            wheels: .init(shadows: .init(0.06, 0.05, -34), midtones: .init(0.09, 0.05, 57), highlights: .init(0.09, 0.12, 14),
+            wheels: .init(shadows: .init(0.058, 0.05, -34), midtones: .init(0.088, 0.054, 57), highlights: .init(0.09, 0.118, 14),
                           blending: 51, balance: -19)
         )),
         preset(2, "PT", CameraLook(
@@ -62,7 +62,7 @@ public enum SonyLooks {
             hues: [-3, -15, -7, -5, -5, -19, -10, -23],
             saturations: [-13, 3, 16, -4, 2, 6, -17, -18],
             luminances: [-5, -5, -4, -4, 9, 6, 8, 8],
-            wheels: .init(shadows: .init(0, -0, -32), midtones: .init(0.06, 0.02, 48), highlights: .init(0.08, 0.11, 16),
+            wheels: .init(shadows: .init(0.002, -0.002, -32), midtones: .init(0.058, 0.022, 48), highlights: .init(0.084, 0.114, 16),
                           blending: 55, balance: -21)
         )),
         preset(3, "NT", CameraLook(
@@ -78,7 +78,7 @@ public enum SonyLooks {
             hues: [11, -3, -16, -7, -5, -8, 5, -26],
             saturations: [-13, 2, 23, 2, -5, -4, -3, -12],
             luminances: [-1, -3, -5, -9, 12, 15, 14, 10],
-            wheels: .init(shadows: .init(0.03, -0.03, -39), midtones: .init(0.01, -0.03, 28), highlights: .init(-0.13, 0.03, 16),
+            wheels: .init(shadows: .init(0.032, -0.026, -39), midtones: .init(0.012, -0.026, 28), highlights: .init(-0.126, 0.028, 16),
                           blending: 55, balance: -36)
         )),
         preset(4, "VV", CameraLook(
@@ -94,7 +94,7 @@ public enum SonyLooks {
             hues: [-10, -24, -1, -8, -6, -14, -22, -35],
             saturations: [-3, 4, 18, 7, 7, 7, -6, 2],
             luminances: [-9, -12, -12, -6, 17, 10, 6, 10],
-            wheels: .init(shadows: .init(-0.01, -0.04, -44), midtones: .init(0.04, 0.08, 64), highlights: .init(0.03, 0.14, 9),
+            wheels: .init(shadows: .init(-0.01, -0.042, -44), midtones: .init(0.042, 0.082, 64), highlights: .init(0.032, 0.142, 9),
                           blending: 39, balance: -22)
         )),
         preset(5, "VV2", CameraLook(
@@ -110,7 +110,7 @@ public enum SonyLooks {
             hues: [6, -10, -11, -1, 24, -24, -40, -43],
             saturations: [-10, 6, 16, 11, 3, 10, -15, -6],
             luminances: [-9, -10, -7, 1, 10, 10, 10, 8],
-            wheels: .init(shadows: .init(-0.12, -0.09, -50), midtones: .init(0.17, -0.06, 87), highlights: .init(0.21, 0.12, 17),
+            wheels: .init(shadows: .init(-0.116, -0.094, -50), midtones: .init(0.166, -0.062, 87), highlights: .init(0.21, 0.118, 17),
                           blending: 45, balance: -26)
         )),
         preset(6, "FL", CameraLook(
@@ -126,7 +126,7 @@ public enum SonyLooks {
             hues: [27, -13, -21, 50, 11, -76, -81, -6],
             saturations: [4, 6, -9, 13, 44, 2, -25, -30],
             luminances: [-4, -7, -9, -2, 15, 18, 10, 7],
-            wheels: .init(shadows: .init(0.25, 0.15, -66), midtones: .init(0.13, 0.16, 56), highlights: .init(-0.02, 0.23, 22),
+            wheels: .init(shadows: .init(0.254, 0.152, -66), midtones: .init(0.126, 0.16, 56), highlights: .init(-0.022, 0.23, 22),
                           blending: 58, balance: -43)
         )),
         preset(7, "IN", CameraLook(
@@ -142,7 +142,7 @@ public enum SonyLooks {
             hues: [39, -8, -17, 14, 17, -41, -45, -8],
             saturations: [8, 24, 3, 0, 19, 2, -12, -11],
             luminances: [-6, -9, -4, -2, 11, 15, 9, 0],
-            wheels: .init(shadows: .init(0.5, 0.26, -25), midtones: .init(0.16, 0.16, 32), highlights: .init(-0.44, 0.16, 44),
+            wheels: .init(shadows: .init(0.496, 0.262, -25), midtones: .init(0.158, 0.158, 32), highlights: .init(-0.44, 0.162, 44),
                           blending: 70, balance: -4)
         )),
         preset(8, "SH", CameraLook(
@@ -158,7 +158,7 @@ public enum SonyLooks {
             hues: [40, -23, -21, -7, -85, -37, -16, 1],
             saturations: [-6, -6, 3, 24, 36, 10, 9, -32],
             luminances: [2, -6, -4, 0, 14, 11, 13, 7],
-            wheels: .init(shadows: .init(0.22, 0.11, -7), midtones: .init(0.13, 0.03, 7), highlights: .init(-0.05, -0.03, -4),
+            wheels: .init(shadows: .init(0.224, 0.112, -7), midtones: .init(0.126, 0.034, 7), highlights: .init(-0.054, -0.03, -4),
                           blending: 52, balance: -61)
         )),
         preset(9, "BW", CameraLook(
@@ -182,7 +182,7 @@ public enum SonyLooks {
                 blue: [0, 0.044, 0.244, 0.484, 0.712, 0.95, 1, 0.92, 1]
             ),
             saturation: -100, vibrance: 0,
-            wheels: .init(shadows: .init(0.56, 0.26, -100), midtones: .init(0.39, 0.19, 100), highlights: .init(0.24, 0.06, 54),
+            wheels: .init(shadows: .init(0.562, 0.264, -100), midtones: .init(0.388, 0.19, 100), highlights: .init(0.244, 0.056, 54),
                           blending: 35, balance: -62)
         ))
     ]
