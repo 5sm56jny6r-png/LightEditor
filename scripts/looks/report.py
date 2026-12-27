@@ -24,15 +24,17 @@ def write(camera, swift, load, grid_size):
         width, height = grid_size(rawbins.camera_jpeg(camera.path(sample)).shape)
         raws.append({"name": sample["name"], "path": str(camera.path(sample)), "width": width, "height": height})
     variants = [{"name": f"{look}-{kind}", "params": f"{look}.{kind}.json"} for look in looks for kind in ("old", "new")]
-    swift(camera, {"step": "render", "raws": raws, "variants": variants})
+    swift(camera, {"step": "render", "raws": raws, "lensCorrection": camera.model == "jpeg", "variants": variants})
     font = ImageFont.load_default(12)
-    for raw in raws:
+    for sample, raw in zip(shown, raws):
         _, images, _ = load(camera, raw)
+        # A camera's own JPEG shows only the look the photo was taken in.
+        rows = [sample["look"]] if camera.model == "jpeg" else looks
         width, height = raw["width"] * 2 // 3, raw["height"] * 2 // 3
         label, gap = 24, 6
-        sheet = Image.new("RGB", ((width + gap) * 3, (height + label) * len(looks)), "white")
+        sheet = Image.new("RGB", ((width + gap) * 3, (height + label) * len(rows)), "white")
         draw = ImageDraw.Draw(sheet)
-        for row, look in enumerate(looks):
+        for row, look in enumerate(rows):
             pictures = [images[row]] + [np.fromfile(camera.work / f"{raw['name']}~{look}-{kind}.out", np.float32).reshape(raw["height"], raw["width"], 4)[..., :3] for kind in ("old", "new")]
             target = color.lab(color.blocks(pictures[0], 6))
             for column, (picture, title) in enumerate(zip(pictures, ("camera", "built-in", "new"))):

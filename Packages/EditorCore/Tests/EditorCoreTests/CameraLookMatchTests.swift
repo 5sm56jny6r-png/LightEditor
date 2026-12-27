@@ -47,32 +47,6 @@ import UniformTypeIdentifiers
         }
     }
 
-    /// Fits a Sony look's preset to the camera's JPEG of a fixture shot in that look
-    /// with `CameraMatch`, and prints the fitted parameters, to retune a built-in look.
-    /// Set CAMERA_LOOK_TUNE to the look's code (e.g. FL) and EDITORCORE_RAW_FIXTURES to
-    /// a folder holding a RAW shot in it.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["CAMERA_LOOK_TUNE"] != nil && !DecodeTests.fixtureFiles.isEmpty))
-    func tuneLookToEmbeddedJPEG() async throws {
-        let code = ProcessInfo.processInfo.environment["CAMERA_LOOK_TUNE"]!
-        let decoder = RawDecoder(cache: DecodeCache(directory: nil))
-        var found: (URL, SourceInfo)?
-        for url in DecodeTests.fixtureFiles {
-            let info = try await decoder.info(for: PhotoSource(url: url))
-            if info.sonyLook?.look == code { found = (url, info); break }
-        }
-        let (url, info) = try #require(found, "no fixture shot in \(code)")
-        let settings = try #require(info.sonyLook)
-        let camera = try #require(CameraMatch.cameraJPEG(url))
-        let base = try await decoder.decode(PhotoSource(url: url), rawStage: RawStageParams(), longEdge: 808).image
-        let start = try #require(SonyLooks.cameraPreset(for: settings))
-        let result = try CameraMatch.fit(recipe: Recipe(), base: base, reference: camera, start: start,
-                                         inputs: GradeInputs(defaults: info.defaults), gridLongEdge: 404)
-        print(String(format: "LOOKTUNE %@ block ΔE2000 %.3f → %.3f in %d renders", code, result.startError, result.error, result.renders))
-        for key in result.preset.params.keys.sorted() {
-            print("LOOKTUNE \(code) param \(key.rawValue) = \(result.preset.params[key]!)")
-        }
-    }
-
     /// Images next to each other at the first one's height, as JPEG data.
     static func sideBySide(_ images: [CGImage]) throws -> Data {
         let height = images[0].height

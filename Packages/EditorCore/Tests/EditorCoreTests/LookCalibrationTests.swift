@@ -21,6 +21,8 @@ import Testing
         var raws: [Raw]?
         var looks: [Look]?
         var variants: [Variant]?
+        /// Off when the reference is made from the sensor's own frame, on for a camera JPEG.
+        var lensCorrection: Bool?
         /// The cells' decoded colors, four floats each (linear sRGB working space, alpha).
         var base: String?
         /// Per cell: the scene it's from, to hold scenes out.
@@ -48,13 +50,12 @@ import Testing
         try Data(contentsOf: url).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
     }
 
-    /// Each RAW as the editor decodes it, shrunk, as linear floats. Lens corrections are
-    /// off: the reference pictures are made from the sensor's own frame.
+    /// Each RAW as the editor decodes it, shrunk, as linear floats.
     private func decode(_ job: Job, _ folder: URL) async throws {
         let decoder = RawDecoder(cache: DecodeCache(directory: nil))
         for raw in job.raws ?? [] {
             let source = PhotoSource(url: URL(fileURLWithPath: raw.path))
-            let base = try await decoder.decode(source, rawStage: RawStageParams(lensCorrection: 0), longEdge: 1200).image
+            let base = try await decoder.decode(source, rawStage: RawStageParams(lensCorrection: job.lensCorrection == true ? nil : 0), longEdge: 1200).image
             let small = try #require(CameraMatch.smallBase(base, width: raw.width, height: raw.height))
             let pixels = Pixels(width: raw.width, height: raw.height)
             pixels.render(small)
@@ -79,7 +80,7 @@ import Testing
         let decoder = RawDecoder(cache: DecodeCache(directory: nil))
         for raw in job.raws ?? [] {
             let source = PhotoSource(url: URL(fileURLWithPath: raw.path))
-            let decoded = try await decoder.decode(source, rawStage: RawStageParams(lensCorrection: 0), longEdge: 1200)
+            let decoded = try await decoder.decode(source, rawStage: RawStageParams(lensCorrection: job.lensCorrection == true ? nil : 0), longEdge: 1200)
             let small = try #require(CameraMatch.smallBase(decoded.image, width: raw.width, height: raw.height))
             for variant in job.variants ?? [] {
                 let params = try variant.params.map { try JSONDecoder().decode([String: ParamValue].self, from: Data(contentsOf: folder.appending(path: $0))) } ?? [:]

@@ -13,10 +13,10 @@ recorded in any of them.
 | --- | --- | --- | --- |
 | `DSC04319.ARW` | Sony A7R V | Creative Look ST, Clarity +1, Sharpness +4 | Street scene; ST reference for camera looks |
 | `DSC04921.ARW` | Sony A7R V | Creative Look ST, Clarity +1, Sharpness +4 | Cat by a window; ST reference |
-| `DSC06383.ARW` | Sony A7R V | Creative Look FL, Clarity +1, Sharpness +4, WB auto with A+1.5 shift, DRO auto | FL reference: the FL preset is fitted to its embedded JPEG |
+| `DSC06383.ARW` | Sony A7R V | Creative Look FL, Clarity +1, Sharpness +4, WB auto with A+1.5 shift, DRO auto | FL reference for camera looks |
 | `DSCF2030.raf` | Fujifilm X-T5 | Nostalgic Neg. | Sunset; auto straighten uses the camera's level |
 | `DSCF2763.jpg` | Fujifilm X-T5 | | A camera JPEG, for non-RAW paths |
 
 Each RAW's embedded preview is the camera's own JPEG of that look, so
 `CameraLookMatchTests` can measure how close a preset gets (set `CAMERA_LOOK_CHECK` to a
-folder for side-by-side images, and `CAMERA_LOOK_TUNE=FL` to refit a look).
+folder for side-by-side images); `docs/LOOK-CALIBRATION.md` covers refitting them.

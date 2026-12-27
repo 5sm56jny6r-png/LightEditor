@@ -222,7 +222,8 @@ def prepare(camera):
         raws.append({"name": sample["name"], "path": str(path), "width": width, "height": height})
     missing = [r for r in raws if not (camera.work / f"{r['name']}.base").exists()]
     if missing:
-        swift(camera, {"step": "decode", "raws": missing})
+        # Reference pictures are made from the sensor's own frame; JPEGs have lens corrections.
+        swift(camera, {"step": "decode", "raws": missing, "lensCorrection": camera.model == "jpeg"})
     looks = list(camera.looks)
     jobs = [(camera.model, r["path"], looks, camera.measurements(), r["width"], r["height"], camera.work / f"{r['name']}.npz") for r in raws]
     if camera.model == "jpeg":

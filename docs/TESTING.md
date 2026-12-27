@@ -70,6 +70,8 @@ Tests that need something big are skipped unless it's there:
 - `EDITORCORE_RAW_FIXTURES=<folder>` (`scripts/test.sh --raw` sets it to `Fixtures/`) runs the decode, Vision, straighten, camera-look, RAW golden and RAW performance tests.
 - `Models/` (from `scripts/fetch-models.sh`) runs the real LaMa, diffusion and depth model tests (`DepthModelTests`; `DEPTH_CHECK=<folder>` also writes the fixtures' depth maps to look at). They take about 40 s, so `scripts/test-fast.sh` skips them unless you pass `--models`. A git worktree has no `Models/`; `scripts/test-ui.sh` links the main checkout's, or run `ln -s <main checkout>/Models Models`.
 
+- `LOOK_CALIBRATION` is set by `just calibrate-looks` (see [LOOK-CALIBRATION.md](LOOK-CALIBRATION.md)), which uses `LookCalibrationTests` to decode, fit and render. `BuiltInLookTests` checks its results on every run: gray ramps stay in order and hues don't jump or swap.
+
 ### Recipe format
 
 The recipe is stored in every edited photo and must decode forever.
