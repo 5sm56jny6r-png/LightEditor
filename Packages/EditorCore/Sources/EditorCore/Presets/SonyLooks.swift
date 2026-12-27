@@ -18,57 +18,102 @@ extension SourceInfo {
 /// Sony Creative Looks: built-in presets with the same names, and the look an ARW was
 /// shot with, read from Sony's maker notes, so an edit can start from the camera's look.
 ///
-/// The presets are approximations built from this app's own controls, tuned by eye to
-/// echo each look's character. They are not Sony's rendering.
+/// The presets are approximations built from this app's own controls, fitted to what the
+/// cameras make of the same RAWs (see `CameraLook`). They are not Sony's rendering.
 public enum SonyLooks {
     public static let collection = "Sony"
 
     private static func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "00000000-0000-0000-0002-%012d", n))! }
 
-    private static func preset(_ n: Int, _ code: String, _ params: [ParamKey: ParamValue]) -> Preset {
-        var preset = Preset(id: id(n), name: code, groups: [.light, .color, .grade, .effects], params: params, isBuiltIn: true)
+    private static func preset(_ n: Int, _ code: String, _ look: CameraLook) -> Preset {
+        var preset = Preset(id: id(n), name: code, groups: [.light, .color, .grade, .effects], params: look.params, isBuiltIn: true)
         preset.collection = collection
         return preset
     }
 
-    private static let wheel = FilmSimulations.wheel
-
     /// In the order the camera lists them, named by the camera's codes.
     public static let presets: [Preset] = [
-        preset(1, "ST", [.contrast: .scalar(6), .saturation: .scalar(-10)]),
-        preset(2, "PT", [
-            .contrast: .scalar(-8), .saturation: .scalar(-6),
-            .hsl(.orange, .luminance): .scalar(6), .hsl(.orange, .saturation): .scalar(-5), .hsl(.red, .saturation): .scalar(-4),
-        ]),
-        preset(3, "NT", [.contrast: .scalar(-12), .saturation: .scalar(-20), .highlights: .scalar(-6)]),
-        preset(4, "VV", [.contrast: .scalar(18), .saturation: .scalar(24), .vibrance: .scalar(10), .blacks: .scalar(-6)]),
-        preset(5, "VV2", [
-            .contrast: .scalar(12), .saturation: .scalar(10), .vibrance: .scalar(16),
-            .hsl(.blue, .saturation): .scalar(8), .hsl(.green, .saturation): .scalar(6),
-        ]),
-        // Fitted to an A7R V's own FL JPEG (Fixtures/DSC06383.ARW, block ΔE2000 7.5 → 1.5):
-        // brighter midtones and more contrast than our neutral render, highlights held
-        // back, and calmer color mostly through lower vibrance.
-        preset(6, "FL", [
-            .contrast: .scalar(23), .highlights: .scalar(19), .shadows: .scalar(16), .whites: .scalar(-8), .blacks: .scalar(-1),
-            .saturation: .scalar(-14), .vibrance: .scalar(-33),
-            .hsl(.green, .hue): .scalar(10), .hsl(.green, .saturation): .scalar(-6), .hsl(.blue, .saturation): .scalar(8),
-            .hsl(.orange, .saturation): .scalar(-8),
-            .gradeWheel(.midtones): .point(x: 0.02, y: -0.04),
-            .toneCurve: .curve([CurvePoint(x: 0, y: 0), CurvePoint(x: 0.25, y: 0.26), CurvePoint(x: 0.5, y: 0.605), CurvePoint(x: 0.75, y: 0.83), CurvePoint(x: 1, y: 0.985)]),
-        ]),
-        // Matte: low contrast and saturation, lifted blacks, a little warmth.
-        preset(7, "IN", [
-            .contrast: .scalar(-24), .saturation: .scalar(-24), .highlights: .scalar(-10), .blacks: .scalar(12),
-            .gradeWheel(.midtones): wheel(40, 0.08), .toneCurve: FilmSimulations.fadedS,
-        ]),
-        // Bright, soft and clear.
-        preset(8, "SH", [
-            .contrast: .scalar(-14), .shadows: .scalar(20), .whites: .scalar(6), .blacks: .scalar(6),
-            .saturation: .scalar(6), .vibrance: .scalar(12),
-        ]),
-        preset(9, "BW", [.saturation: .scalar(-100), .contrast: .scalar(12)]),
-        preset(10, "SE", [.saturation: .scalar(-100), .gradeWheel(.global): wheel(38, 0.42), .contrast: .scalar(-5)]),
+        preset(1, "ST", CameraLook(
+            light: .init(exposure: -0.1, contrast: 5, highlights: -5, shadows: 0, whites: -7, blacks: -12),
+            curve: [0.02, 0.255, 0.495, 0.75, 1],
+            saturation: 4, vibrance: -6,
+            hues: [-2, -13, -15, -12, -2, -12, 0, -7],
+            saturations: [-5, 3, 6, -6, 0, 6, 0, -6],
+            luminances: [-3, -7, -10, -6, 13, 13, 4, 4],
+            wheels: .init(shadows: (0, -0.02), midtones: (0, -0.02), highlights: (0, 0))
+        )),
+        preset(2, "PT", CameraLook(
+            light: .init(exposure: 0, contrast: 5, highlights: -5, shadows: 0, whites: -5, blacks: -6),
+            curve: [0, 0.255, 0.49, 0.73, 1],
+            saturation: 3, vibrance: -7,
+            hues: [0, -10, -15, -11, 0, -8, 0, -6],
+            saturations: [-5, 4, 6, -7, 2, 7, -3, -8],
+            luminances: [0, -6, -9, -4, 12, 13, 4, 5],
+            wheels: .init(shadows: (0, -0.02), midtones: (0, -0.02), highlights: (0, 0))
+        )),
+        preset(3, "NT", CameraLook(
+            light: .init(exposure: -0.15, contrast: 3, highlights: -3, shadows: -2, whites: 3, blacks: -11),
+            curve: [0.02, 0.265, 0.505, 0.755, 1],
+            saturation: -12, vibrance: -13,
+            hues: [9, -9, -16, -13, -3, -3, 0, -6],
+            saturations: [-4, 0, 12, -3, -4, -3, 0, -6],
+            luminances: [6, -4, -6, -7, 12, 16, 4, 5]
+        )),
+        preset(4, "VV", CameraLook(
+            light: .init(exposure: 0, contrast: 12, highlights: -7, shadows: 0, whites: 0, blacks: -19),
+            curve: [0, 0.225, 0.505, 0.77, 1],
+            saturation: 9, vibrance: 0,
+            hues: [-10, -14, -10, -12, -2, -9, 0, -8],
+            saturations: [-7, 0, 8, 0, 2, 6, -2, -2],
+            luminances: [2, -10, -10, -4, 15, 15, 4, 4],
+            wheels: .init(shadows: (0, -0.02), midtones: (0, -0.03), highlights: (0, 0))
+        )),
+        preset(5, "VV2", CameraLook(
+            light: .init(exposure: 0, contrast: 12, highlights: -4, shadows: 15, whites: -28, blacks: -5),
+            curve: [0, 0.285, 0.615, 0.825, 1],
+            saturation: 2, vibrance: -6,
+            hues: [7, -2, -14, -6, -3, -6, -2, -9],
+            saturations: [-3, 3, 2, 0, 0, 3, -4, -7],
+            luminances: [-5, -10, -9, 3, 14, 11, 3, 3],
+            wheels: .init(shadows: (0, -0.02), midtones: (0, -0.02), highlights: (0, 0))
+        )),
+        preset(6, "FL", CameraLook(
+            light: .init(exposure: -0.2, contrast: 20, highlights: 5, shadows: -7, whites: -4, blacks: -13),
+            curve: [0.005, 0.35, 0.69, 0.885, 1],
+            saturation: -16, vibrance: -18,
+            hues: [25, -10, -10, 18, -3, -16, -2, 0],
+            saturations: [15, 6, -3, 0, 2, -8, -4, -9],
+            luminances: [4, -11, -12, -2, 15, 17, 2, 3]
+        )),
+        preset(7, "IN", CameraLook(
+            light: .init(exposure: -0.3, contrast: 25, highlights: -15, shadows: -10, whites: -3, blacks: -8),
+            curve: [0.12, 0.45, 0.69, 0.84, 1],
+            saturation: -8, vibrance: -31,
+            hues: [16, -8, -24, 4, -6, -13, 0, 0],
+            saturations: [9, 7, 0, -9, 6, -3, -2, -3],
+            luminances: [3, -9, -9, 0, 14, 11, 2, 2],
+            wheels: .init(shadows: (0, -0.02), midtones: (0.03, -0.02), highlights: (0, 0))
+        )),
+        preset(8, "SH", CameraLook(
+            light: .init(exposure: -0.2, contrast: -18, highlights: 5, shadows: 28, whites: -60, blacks: 35),
+            curve: [0.12, 0.38, 0.66, 0.86, 1],
+            saturation: -7, vibrance: -9,
+            hues: [18, -17, -23, -9, -24, -16, -2, -2],
+            saturations: [-7, -6, 0, 6, 0, 5, 0, -9],
+            luminances: [10, -7, -4, 2, 13, 13, 4, 2],
+            wheels: .init(shadows: (0, -0.03), midtones: (0, 0), highlights: (0, 0))
+        )),
+        preset(9, "BW", CameraLook(
+            light: .init(exposure: -0.2, contrast: 14, highlights: 17, shadows: -33, whites: 17, blacks: 11),
+            curve: [0.03, 0.32, 0.52, 0.735, 1],
+            saturation: -100, vibrance: 0
+        )),
+        preset(10, "SE", CameraLook(
+            light: .init(exposure: -0.1, contrast: 3, highlights: 16, shadows: -34, whites: 18, blacks: 8),
+            curve: [0, 0.305, 0.52, 0.74, 1],
+            saturation: -100, vibrance: 0,
+            wheels: .init(shadows: (0.59, 0.27), midtones: (0.43, 0.21), highlights: (0.36, 0.17))
+        )),
     ]
 
     public static func preset(code: String) -> Preset? {
@@ -155,6 +200,10 @@ public enum SonyLooks {
         }
     }
 
+    /// The Fade the camera starts a look at. The presets include it, so only a change from
+    /// it counts as an adjustment.
+    private static let startingFade = ["IN": 3, "SH": 6]
+
     /// The look's preset with the camera's adjustments added on top.
     ///
     /// The white balance shift is left out: Sony bakes it into the RAW's as-shot white
@@ -167,11 +216,12 @@ public enum SonyLooks {
             let current = preset.params[key].flatMap { if case .scalar(let value) = $0 { value } else { nil } } ?? 0
             preset.params[key] = .scalar(min(max(current + amount, -100), 100))
         }
+        let fade = settings.fade - startingFade[look, default: 0]
         // Each camera step is worth a few points on this app's -100...100 sliders.
-        add(.contrast, Double(settings.contrast) * 5 - Double(settings.fade) * 2)
+        add(.contrast, Double(settings.contrast) * 5 - Double(fade) * 2)
         add(.highlights, Double(settings.highlights) * 6)
         add(.shadows, Double(settings.shadows) * 6)
-        add(.blacks, Double(settings.fade) * 3)
+        add(.blacks, Double(fade) * 3)
         add(.saturation, Double(settings.saturation) * 6)
         add(.clarity, Double(settings.clarity) * 5)
         // Stable per look, so the editor can tell it's the one already applied.

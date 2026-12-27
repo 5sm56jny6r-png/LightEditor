@@ -1,0 +1,267 @@
+{
+ "name": "Fujifilm film simulations",
+ "collection": "Fujifilm",
+ "model": "fuji",
+ "extension": "raf",
+ "measurements": {
+  "file": "X-T5.json",
+  "url": "https://raw.githubusercontent.com/storytold/lightcraft/main/assets/camera-looks/X-T5.json",
+  "sha256": "b20dd4be24b6eead213cdd6659d106214c9f9858fbe5ecf8d509e4806e214cfe"
+ },
+ "looks": [
+  "Provia",
+  "Velvia",
+  "Astia",
+  "Classic Chrome",
+  "Classic Neg.",
+  "Nostalgic Neg.",
+  "Pro Neg. Hi",
+  "Pro Neg. Std",
+  "Eterna",
+  "Eterna Bleach Bypass",
+  "Reala Ace",
+  "Acros",
+  "Monochrome",
+  "Sepia"
+ ],
+ "monochrome": [
+  "Acros",
+  "Monochrome",
+  "Sepia"
+ ],
+ "samples": [
+  {
+   "name": "chart",
+   "camera": "X-T5",
+   "url": "https://raw.pixls.us/getfile.php/6124/nice/Fujifilm%20-%20X-T5%20-%2014bit%2014bit%20uncompressed%20(3:2).RAF",
+   "sha256": "8695176eec781eb0baa2d03cfcd4bf9b5884efb49b9455ab88406f14dda437fc",
+   "file": "samples/chart-fujifilm.raf",
+   "chart": true,
+   "use": [
+    "fit"
+   ]
+  },
+  {
+   "name": "DSCF2030",
+   "camera": "X-T5",
+   "look": "Nostalgic Neg.",
+   "fixture": "DSCF2030.raf",
+   "note": "DR400: Apple's decode comes out stops too dark",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "x-h2-6001",
+   "camera": "X-H2",
+   "look": "Velvia",
+   "url": "https://raw.pixls.us/getfile.php/6001/nice/Fujifilm%20-%20X-H2%20-%2014bit%2014bit%20compressed%20(3:2).RAF",
+   "sha256": "caeadb2666f6c5d9bbe32fbe692c2079b6a7e028f8514a13173f360656d08507",
+   "file": "samples/x-h2-6001.raf",
+   "show": true
+  },
+  {
+   "name": "x-t5-6123",
+   "camera": "X-T5",
+   "look": "Provia",
+   "url": "https://raw.pixls.us/getfile.php/6123/nice/Fujifilm%20-%20X-T5%20-%2014bit%2014bit%20compressed%20(3:2).RAF",
+   "sha256": "cddd7ae0c43f9280876e5fdcbdf8878718972ebd3d034d8affc8cfc6752d33dc",
+   "file": "samples/x-t5-6123.raf",
+   "show": true
+  },
+  {
+   "name": "x100vi-7302",
+   "camera": "X100VI",
+   "look": "Provia",
+   "url": "https://raw.pixls.us/getfile.php/7302/nice/Fujifilm%20-%20X100VI%20-%2014bit%2014bit%20compressed%20(3:2).RAF",
+   "sha256": "7f19c7c5914542b91829ac2e41c8d4c10e414b28b0f7a793001e1a979c8c6056",
+   "file": "samples/x100vi-7302.raf",
+   "show": true
+  },
+  {
+   "name": "x-m5-7748",
+   "camera": "X-M5",
+   "look": "Velvia",
+   "url": "https://raw.pixls.us/getfile.php/7748/nice/Fujifilm%20-%20X-M5%20-%2014bit%20compressed%20(3:2).RAF",
+   "sha256": "c76ce546e15727abb4ba201471010c554403176963a1a6b8cc017462606429e5",
+   "file": "samples/x-m5-7748.raf"
+  },
+  {
+   "name": "x-t50-7807",
+   "camera": "X-T50",
+   "look": "Provia",
+   "url": "https://raw.pixls.us/getfile.php/7807/nice/Fujifilm%20-%20X-T50%20-%2014bit%20compressed%20(3:2).RAF",
+   "sha256": "3a8a9ac6d92274969aaa1f55ea669191b98bb8f588d00ec8ec17afd8b3963dea",
+   "file": "samples/x-t50-7807.raf"
+  },
+  {
+   "name": "x-e5-8509",
+   "camera": "X-E5",
+   "look": "Astia",
+   "url": "https://raw.pixls.us/getfile.php/8509/nice/Fujifilm%20-%20X-E5%20-%2014bit%20lossy%20compressed%20(3:2).RAF",
+   "sha256": "28f56cc9784164209e92fae209bdcc78267bd692aa2fb964595485f7e93692ab",
+   "file": "samples/x-e5-8509.raf"
+  },
+  {
+   "name": "x-h2s-a",
+   "camera": "X-H2S",
+   "look": "Provia",
+   "url": "https://raw.pixls.us/data/Fujifilm/X-H2S/IMG-20221005-0667.raf",
+   "sha256": "15f918a2d36cd77ee6318cd36dffa01ad112f7b17a2f96568322b51ff306c453",
+   "file": "samples/x-h2s-a.raf"
+  },
+  {
+   "name": "x-s20-a",
+   "camera": "X-S20",
+   "look": "Provia",
+   "url": "https://raw.pixls.us/data/Fujifilm/X-S20/DSCF2529.RAF",
+   "sha256": "4ee64930d06376b793afac901cd5e808cbc666fed3ecc27fb9ac846c05c1edd6",
+   "file": "samples/x-s20-a.raf"
+  },
+  {
+   "name": "x-t30iii-8769",
+   "camera": "X-T30 III",
+   "look": "Provia",
+   "url": "https://raw.pixls.us/getfile.php/8769/nice/Fujifilm%20-%20X-T30%20III%20-%2014bit%20compressed%20(3:2).RAF",
+   "sha256": "49f77d6162abfa5c94d2d8b90e4e926b7386c42bcf7e84a152c9ffe1ebd584da",
+   "file": "samples/x-t30iii-8769.raf"
+  },
+  {
+   "name": "bracket-provia-standard",
+   "camera": "X100VI",
+   "look": "Provia",
+   "file": "bracket/provia-standard.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "fit",
+    "validate"
+   ],
+   "show": true
+  },
+  {
+   "name": "bracket-velvia-vivid",
+   "camera": "X100VI",
+   "look": "Velvia",
+   "file": "bracket/velvia-vivid.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-astia-soft",
+   "camera": "X100VI",
+   "look": "Astia",
+   "file": "bracket/astia-soft.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-classic-chrome",
+   "camera": "X100VI",
+   "look": "Classic Chrome",
+   "file": "bracket/classic-chrome.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-classic-neg",
+   "camera": "X100VI",
+   "look": "Classic Neg.",
+   "file": "bracket/classic-neg.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-nostalgic-neg",
+   "camera": "X100VI",
+   "look": "Nostalgic Neg.",
+   "file": "bracket/nostalgic-neg.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-pro-neg-hi",
+   "camera": "X100VI",
+   "look": "Pro Neg. Hi",
+   "file": "bracket/pro-neg-hi.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-pro-neg-std",
+   "camera": "X100VI",
+   "look": "Pro Neg. Std",
+   "file": "bracket/pro-neg-std.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-eterna-cinema",
+   "camera": "X100VI",
+   "look": "Eterna",
+   "file": "bracket/eterna-cinema.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-eterna-bleach-bypass",
+   "camera": "X100VI",
+   "look": "Eterna Bleach Bypass",
+   "file": "bracket/eterna-bleach-bypass.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-reala-ace",
+   "camera": "X100VI",
+   "look": "Reala Ace",
+   "file": "bracket/reala-ace.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  },
+  {
+   "name": "bracket-sepia",
+   "camera": "X100VI",
+   "look": "Sepia",
+   "file": "bracket/sepia.RAF",
+   "scene": "bracket",
+   "source": "unzip the X100VI set linked in https://github.com/storytold/lightcraft/issues/380 into the cache's bracket folder",
+   "use": [
+    "validate"
+   ]
+  }
+ ],
+ "extra": {
+  "Acros": "grain: (amount: 22, size: 20)"
+ }
+}

@@ -31,7 +31,7 @@ import Testing
     /// What a camera might have made of `base`: a look the fit has to find.
     static let cameraLook: [ParamKey: ParamValue] = [
         .contrast: .scalar(25), .shadows: .scalar(-20), .saturation: .scalar(-25), .exposure: .scalar(0.3),
-        .gradeWheel(.shadows): FilmSimulations.wheel(190, 0.2),
+        .gradeWheel(.shadows): .point(x: -0.2, y: -0.03),
     ]
 
     static func render(_ params: [ParamKey: ParamValue], base: CIImage) throws -> CGImage {
