@@ -110,6 +110,11 @@ scripts/tag-release.sh <version> <commit> "iOS build <n>, Mac build <n>"
 the GitHub release with the same notes. The maintainer asked for this on every release, so
 it needs no separate yes.
 
+Then bring the GitHub issues up to date, following "GitHub issues and releases" in
+`CLAUDE.md`. On every open issue this version fixes, and every one whose last comment names a
+version this one replaced, post the version and its release link, and say whether it's
+waiting for review or already on sale. Don't close anything yet.
+
 ## 7. Freeze its stored edits
 
 ```sh
@@ -132,7 +137,17 @@ writes nothing. If it says no generator builds, the recipe API changed: update
 - Tell the user both build numbers, and that TestFlight reaches their phone in 5–15 minutes
   while App Store review takes longer.
 
+## 9. Once it's approved
+
+Approval often lands in a later session, so check for it with the query below whenever you
+work on issues or the next release. When a platform's version is on sale, post on each issue
+waiting on that version that it's out now and on which platforms. Close the issues the rules in
+`CLAUDE.md` allow, and leave open any that wait on the reporter to confirm.
+
 ## Checking state without the App Store Connect website
+
+`Config/AppStoreConnect.env` is git-ignored, so it exists only in the main checkout. In a
+worktree, load it from there first (`set -a; . <main checkout>/Config/AppStoreConnect.env; set +a`).
 
 `scripts/asc.py` is the shared API client. For a one-off query:
 

@@ -103,6 +103,17 @@ Render and recipe goldens fail on purpose when output or the stored format chang
 
 Test in a simulator's local Photos library or a folder library, never a real one. Remote editing can be tested with two simulators: turn on sharing on one, and the other lists "Simulator on this Mac" (simulators can't use Bonjour, so Debug simulator builds use loopback port 52731). `docs/spikes/simulator-tooling.md` covers importing RAWs into a simulator (`-ImportFolder`), the axe shim for Xcode 27, and running the Mac app against a folder (`-FixtureLibrary`).
 
+## GitHub issues and releases
+
+Keep the issue tracker and GitHub releases in step with what's really shipped. People who report bugs read the issues, so an out-of-date comment is a broken promise. Check the facts first: `gh issue list` and `gh release list` for GitHub, and `scripts/asc.py` (see "Checking state" in the release skill) for what each platform has on sale or in review. iOS and the Mac often run different versions.
+
+- **When a commit fixes or builds an issue**, name the issue in the commit message and the Decisions log entry (`issue #8`), and reply on the issue: what changed, in the user's words, the short commit hashes, and the version it ships in.
+- **Every release gets a tag and a GitHub release** (`scripts/tag-release.sh`; see the release skill). Link the release from the issues it fixes.
+- **When a version is submitted, replaces a queued one, or is approved**, update each open issue whose last comment names a version or a state that's no longer true. For example: "1.0.16 replaces 1.0.15", or "1.0.16 is now on the App Store for iPhone and iPad; the Mac is still in review".
+- **Close an issue only when the fix is on sale on the platform the reporter uses and either:** the reporter confirmed it, or nothing was waiting on them and we're sure it's done (a requested feature that shipped as asked, or a bug we reproduced and a test now covers). Say why in the closing comment and invite them to reopen it.
+- **Keep it open while we're waiting on a reply we need**: a bug we couldn't reproduce, a fix we asked them to check, or a change that reworks the behavior they reported. Post the update and leave it open.
+- Never close an issue as fixed while the fix is only in TestFlight or App Store review.
+
 ## Performance rules
 
 - Never decode a RAW on the main thread.
