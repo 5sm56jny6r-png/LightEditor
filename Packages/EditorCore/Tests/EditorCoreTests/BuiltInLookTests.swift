@@ -9,8 +9,8 @@ import Testing
     static let looks = SonyLooks.presets + FilmSimulations.presets
 
     /// One row of pixels through a preset, clipped to 0...1 like the screen and saved files.
-    private func render(_ pixels: [SIMD4<Float>], _ preset: Preset) -> [SIMD4<Float>] {
-        let recipe = Recipe().applying(preset, amount: 1, defaults: .generic, stamp: testClock.now())
+    private func render(_ pixels: [SIMD4<Float>], _ preset: Preset, amount: Double = 1) -> [SIMD4<Float>] {
+        let recipe = Recipe().applying(preset, amount: amount, defaults: .generic, stamp: testClock.now())
         var recipeWithoutGrain = recipe
         recipeWithoutGrain.set(.grainAmount, nil, at: testClock.now())
         let bounds = CGRect(x: 0, y: 0, width: pixels.count, height: 1), rowBytes = pixels.count * 16
@@ -29,16 +29,24 @@ import Testing
     }
 
     /// A gray ramp from black to a stop past white never gets darker again.
-    @Test(arguments: looks) func brighterStaysBrighter(look: Preset) {
+    @Test(arguments: looks, [0.5, 1]) func brighterStaysBrighter(look: Preset, amount: Double) {
         let ramp = (0..<256).map { i in
             let v = Float(ColorMath.srgbToLinear(Double(i) / 200))
             return SIMD4<Float>(v, v, v, 1)
         }
-        let light = render(ramp, look).map { lab($0).L }
+        let light = render(ramp, look, amount: amount).map { lab($0).L }
         for (index, pair) in zip(light, light.dropFirst()).enumerated() {
             #expect(pair.1 > pair.0 - 0.15, "\(look.name) darkens at step \(index)")
         }
         #expect(light[0] < 25 && light[200] > 85, "\(look.name): black \(light[0]), white \(light[200])")
+    }
+
+    /// Blown highlights come out as clean white, not tinted by a color curve's end.
+    @Test(arguments: looks) func blownHighlightsStayWhite(look: Preset) {
+        for pixel in render([1, 1.05, 1.25, 2].map { SIMD4<Float>($0, $0, $0, 1) }, look).map(lab) {
+            // Sepia keeps some of its tone until the very top.
+            #expect(hypot(pixel.a, pixel.b) < (["SE", "Sepia"].contains(look.name) ? 4 : 2), "\(look.name) tints white: \(pixel)")
+        }
     }
 
     /// Around the color circle, neighboring hues stay neighbors: no jumps to band a sky or

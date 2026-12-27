@@ -34,86 +34,157 @@ public enum SonyLooks {
     /// In the order the camera lists them, named by the camera's codes.
     public static let presets: [Preset] = [
         preset(1, "ST", CameraLook(
-            light: .init(exposure: -0.1, contrast: 5, highlights: -5, shadows: 0, whites: -7, blacks: -12),
-            curve: [0.02, 0.255, 0.495, 0.75, 1],
-            saturation: 4, vibrance: -6,
-            hues: [-2, -13, -15, -12, -2, -12, 0, -7],
-            saturations: [-5, 3, 6, -6, 0, 6, 0, -6],
-            luminances: [-3, -7, -10, -6, 13, 13, 4, 4],
-            wheels: .init(shadows: (0, -0.02), midtones: (0, -0.02), highlights: (0, 0))
+            light: .init(exposure: 0, contrast: -14, highlights: 3, shadows: 9, whites: -2, blacks: 2),
+            curves: .init(
+                main: [0.032, 0.092, 0.176, 0.312, 0.458, 0.612, 0.774, 0.884, 1],
+                red: [0.002, 0.086, 0.182, 0.328, 0.474, 0.624, 0.778, 0.872, 0.958],
+                green: [0.008, 0.094, 0.188, 0.336, 0.486, 0.634, 0.782, 0.874, 0.96],
+                blue: [0.016, 0.106, 0.202, 0.352, 0.502, 0.656, 0.814, 0.91, 1],
+                luma: [0, 0.108, 0.206, 0.342, 0.48, 0.634, 0.798, 0.9, 1]
+            ),
+            saturation: -4, vibrance: -6,
+            hues: [-4, -19, -11, -1, -8, -21, -9, -30],
+            saturations: [-9, 2, 14, 0, 1, 7, -3, -11],
+            luminances: [-8, -7, -7, -10, 11, 6, 9, 9],
+            wheels: .init(shadows: .init(0.06, 0.05, -34), midtones: .init(0.09, 0.05, 57), highlights: .init(0.09, 0.12, 14),
+                          blending: 51, balance: -19)
         )),
         preset(2, "PT", CameraLook(
-            light: .init(exposure: 0, contrast: 5, highlights: -5, shadows: 0, whites: -5, blacks: -6),
-            curve: [0, 0.255, 0.49, 0.73, 1],
-            saturation: 3, vibrance: -7,
-            hues: [0, -10, -15, -11, 0, -8, 0, -6],
-            saturations: [-5, 4, 6, -7, 2, 7, -3, -8],
-            luminances: [0, -6, -9, -4, 12, 13, 4, 5],
-            wheels: .init(shadows: (0, -0.02), midtones: (0, -0.02), highlights: (0, 0))
+            light: .init(exposure: 0.02, contrast: -14, highlights: -4, shadows: 17, whites: -13, blacks: -1),
+            curves: .init(
+                main: [0.024, 0.084, 0.166, 0.312, 0.464, 0.62, 0.774, 0.89, 1],
+                red: [0.002, 0.092, 0.192, 0.336, 0.476, 0.62, 0.784, 0.884, 0.962],
+                green: [0.002, 0.09, 0.192, 0.34, 0.482, 0.624, 0.786, 0.886, 0.964],
+                blue: [0.002, 0.092, 0.194, 0.344, 0.488, 0.638, 0.814, 0.92, 1],
+                luma: [0.012, 0.116, 0.202, 0.338, 0.486, 0.652, 0.81, 0.906, 0.998]
+            ),
+            saturation: -4, vibrance: -5,
+            hues: [-3, -15, -7, -5, -5, -19, -10, -23],
+            saturations: [-13, 3, 16, -4, 2, 6, -17, -18],
+            luminances: [-5, -5, -4, -4, 9, 6, 8, 8],
+            wheels: .init(shadows: .init(0, -0, -32), midtones: .init(0.06, 0.02, 48), highlights: .init(0.08, 0.11, 16),
+                          blending: 55, balance: -21)
         )),
         preset(3, "NT", CameraLook(
-            light: .init(exposure: -0.15, contrast: 3, highlights: -3, shadows: -2, whites: 3, blacks: -11),
-            curve: [0.02, 0.265, 0.505, 0.755, 1],
-            saturation: -12, vibrance: -13,
-            hues: [9, -9, -16, -13, -3, -3, 0, -6],
-            saturations: [-4, 0, 12, -3, -4, -3, 0, -6],
-            luminances: [6, -4, -6, -7, 12, 16, 4, 5]
+            light: .init(exposure: 0, contrast: -6, highlights: -4, shadows: 6, whites: -7, blacks: -5),
+            curves: .init(
+                main: [0.034, 0.098, 0.2, 0.34, 0.482, 0.632, 0.784, 0.886, 1],
+                red: [0, 0.106, 0.196, 0.35, 0.502, 0.652, 0.81, 0.912, 1],
+                green: [0.008, 0.114, 0.202, 0.35, 0.5, 0.64, 0.782, 0.874, 0.958],
+                blue: [0.006, 0.11, 0.198, 0.346, 0.492, 0.638, 0.792, 0.888, 0.976],
+                luma: [0, 0.1, 0.196, 0.336, 0.484, 0.642, 0.8, 0.896, 1]
+            ),
+            saturation: -18, vibrance: -11,
+            hues: [11, -3, -16, -7, -5, -8, 5, -26],
+            saturations: [-13, 2, 23, 2, -5, -4, -3, -12],
+            luminances: [-1, -3, -5, -9, 12, 15, 14, 10],
+            wheels: .init(shadows: .init(0.03, -0.03, -39), midtones: .init(0.01, -0.03, 28), highlights: .init(-0.13, 0.03, 16),
+                          blending: 55, balance: -36)
         )),
         preset(4, "VV", CameraLook(
-            light: .init(exposure: 0, contrast: 12, highlights: -7, shadows: 0, whites: 0, blacks: -19),
-            curve: [0, 0.225, 0.505, 0.77, 1],
-            saturation: 9, vibrance: 0,
-            hues: [-10, -14, -10, -12, -2, -9, 0, -8],
-            saturations: [-7, 0, 8, 0, 2, 6, -2, -2],
-            luminances: [2, -10, -10, -4, 15, 15, 4, 4],
-            wheels: .init(shadows: (0, -0.02), midtones: (0, -0.03), highlights: (0, 0))
+            light: .init(exposure: -0.12, contrast: -6, highlights: -1, shadows: -4, whites: 10, blacks: 1),
+            curves: .init(
+                main: [0.02, 0.098, 0.17, 0.3, 0.474, 0.64, 0.798, 0.918, 1],
+                red: [0.002, 0.064, 0.18, 0.352, 0.494, 0.656, 0.812, 0.894, 0.982],
+                green: [0.002, 0.062, 0.174, 0.344, 0.484, 0.642, 0.794, 0.876, 0.964],
+                blue: [0, 0.056, 0.176, 0.358, 0.506, 0.668, 0.826, 0.908, 1],
+                luma: [0.004, 0.142, 0.24, 0.356, 0.468, 0.612, 0.792, 0.904, 1]
+            ),
+            saturation: -6, vibrance: 3,
+            hues: [-10, -24, -1, -8, -6, -14, -22, -35],
+            saturations: [-3, 4, 18, 7, 7, 7, -6, 2],
+            luminances: [-9, -12, -12, -6, 17, 10, 6, 10],
+            wheels: .init(shadows: .init(-0.01, -0.04, -44), midtones: .init(0.04, 0.08, 64), highlights: .init(0.03, 0.14, 9),
+                          blending: 39, balance: -22)
         )),
         preset(5, "VV2", CameraLook(
-            light: .init(exposure: 0, contrast: 12, highlights: -4, shadows: 15, whites: -28, blacks: -5),
-            curve: [0, 0.285, 0.615, 0.825, 1],
-            saturation: 2, vibrance: -6,
-            hues: [7, -2, -14, -6, -3, -6, -2, -9],
-            saturations: [-3, 3, 2, 0, 0, 3, -4, -7],
-            luminances: [-5, -10, -9, 3, 14, 11, 3, 3],
-            wheels: .init(shadows: (0, -0.02), midtones: (0, -0.02), highlights: (0, 0))
+            light: .init(exposure: -0.17, contrast: -18, highlights: 5, shadows: -11, whites: 2, blacks: 5),
+            curves: .init(
+                main: [0.026, 0.114, 0.21, 0.344, 0.518, 0.668, 0.792, 0.878, 1],
+                red: [0.02, 0.084, 0.178, 0.384, 0.524, 0.646, 0.772, 0.84, 0.918],
+                green: [0.014, 0.078, 0.182, 0.416, 0.564, 0.69, 0.82, 0.89, 0.966],
+                blue: [0, 0.06, 0.174, 0.414, 0.566, 0.706, 0.85, 0.924, 1],
+                luma: [0, 0.16, 0.27, 0.384, 0.488, 0.628, 0.816, 0.926, 0.976]
+            ),
+            saturation: 0, vibrance: -6,
+            hues: [6, -10, -11, -1, 24, -24, -40, -43],
+            saturations: [-10, 6, 16, 11, 3, 10, -15, -6],
+            luminances: [-9, -10, -7, 1, 10, 10, 10, 8],
+            wheels: .init(shadows: .init(-0.12, -0.09, -50), midtones: .init(0.17, -0.06, 87), highlights: .init(0.21, 0.12, 17),
+                          blending: 45, balance: -26)
         )),
         preset(6, "FL", CameraLook(
-            light: .init(exposure: -0.2, contrast: 20, highlights: 5, shadows: -7, whites: -4, blacks: -13),
-            curve: [0.005, 0.35, 0.69, 0.885, 1],
-            saturation: -16, vibrance: -18,
-            hues: [25, -10, -10, 18, -3, -16, -2, 0],
-            saturations: [15, 6, -3, 0, 2, -8, -4, -9],
-            luminances: [4, -11, -12, -2, 15, 17, 2, 3]
+            light: .init(exposure: -0.39, contrast: 6, highlights: 15, shadows: -18, whites: 25, blacks: 3),
+            curves: .init(
+                main: [0.002, 0.138, 0.26, 0.438, 0.596, 0.738, 0.83, 0.894, 0.99],
+                red: [0, 0.048, 0.148, 0.328, 0.51, 0.684, 0.834, 0.896, 0.99],
+                green: [0.034, 0.088, 0.172, 0.336, 0.508, 0.668, 0.8, 0.858, 0.938],
+                blue: [0.066, 0.12, 0.212, 0.388, 0.57, 0.73, 0.864, 0.922, 1],
+                luma: [0, 0.158, 0.282, 0.406, 0.52, 0.654, 0.81, 0.928, 1]
+            ),
+            saturation: -20, vibrance: -11,
+            hues: [27, -13, -21, 50, 11, -76, -81, -6],
+            saturations: [4, 6, -9, 13, 44, 2, -25, -30],
+            luminances: [-4, -7, -9, -2, 15, 18, 10, 7],
+            wheels: .init(shadows: .init(0.25, 0.15, -66), midtones: .init(0.13, 0.16, 56), highlights: .init(-0.02, 0.23, 22),
+                          blending: 58, balance: -43)
         )),
         preset(7, "IN", CameraLook(
-            light: .init(exposure: -0.3, contrast: 25, highlights: -15, shadows: -10, whites: -3, blacks: -8),
-            curve: [0.12, 0.45, 0.69, 0.84, 1],
-            saturation: -8, vibrance: -31,
-            hues: [16, -8, -24, 4, -6, -13, 0, 0],
-            saturations: [9, 7, 0, -9, 6, -3, -2, -3],
-            luminances: [3, -9, -9, 0, 14, 11, 2, 2],
-            wheels: .init(shadows: (0, -0.02), midtones: (0.03, -0.02), highlights: (0, 0))
+            light: .init(exposure: -0.24, contrast: -7, highlights: 1, shadows: -11, whites: -16, blacks: 6),
+            curves: .init(
+                main: [0, 0.146, 0.274, 0.44, 0.556, 0.652, 0.774, 0.844, 1],
+                red: [0, 0.076, 0.178, 0.362, 0.55, 0.722, 0.836, 0.936, 1],
+                green: [0.124, 0.168, 0.238, 0.378, 0.524, 0.654, 0.738, 0.824, 1],
+                blue: [0.194, 0.238, 0.304, 0.442, 0.59, 0.728, 0.816, 0.9, 1],
+                luma: [0, 0.098, 0.208, 0.37, 0.512, 0.666, 0.844, 0.906, 1]
+            ),
+            saturation: -18, vibrance: -14,
+            hues: [39, -8, -17, 14, 17, -41, -45, -8],
+            saturations: [8, 24, 3, 0, 19, 2, -12, -11],
+            luminances: [-6, -9, -4, -2, 11, 15, 9, 0],
+            wheels: .init(shadows: .init(0.5, 0.26, -25), midtones: .init(0.16, 0.16, 32), highlights: .init(-0.44, 0.16, 44),
+                          blending: 70, balance: -4)
         )),
         preset(8, "SH", CameraLook(
-            light: .init(exposure: -0.2, contrast: -18, highlights: 5, shadows: 28, whites: -60, blacks: 35),
-            curve: [0.12, 0.38, 0.66, 0.86, 1],
-            saturation: -7, vibrance: -9,
-            hues: [18, -17, -23, -9, -24, -16, -2, -2],
-            saturations: [-7, -6, 0, 6, 0, 5, 0, -9],
-            luminances: [10, -7, -4, 2, 13, 13, 4, 2],
-            wheels: .init(shadows: (0, -0.03), midtones: (0, 0), highlights: (0, 0))
+            light: .init(exposure: -0.06, contrast: -3, highlights: 16, shadows: 5, whites: -1, blacks: 6),
+            curves: .init(
+                main: [0.052, 0.136, 0.24, 0.394, 0.532, 0.662, 0.788, 0.878, 0.944],
+                red: [0.008, 0.09, 0.186, 0.346, 0.508, 0.662, 0.818, 0.896, 1],
+                green: [0.046, 0.118, 0.214, 0.372, 0.53, 0.682, 0.826, 0.898, 0.99],
+                blue: [0.064, 0.136, 0.23, 0.386, 0.54, 0.686, 0.822, 0.886, 0.972],
+                luma: [0.062, 0.23, 0.34, 0.476, 0.6, 0.706, 0.81, 0.888, 0.968]
+            ),
+            saturation: -20, vibrance: -10,
+            hues: [40, -23, -21, -7, -85, -37, -16, 1],
+            saturations: [-6, -6, 3, 24, 36, 10, 9, -32],
+            luminances: [2, -6, -4, 0, 14, 11, 13, 7],
+            wheels: .init(shadows: .init(0.22, 0.11, -7), midtones: .init(0.13, 0.03, 7), highlights: .init(-0.05, -0.03, -4),
+                          blending: 52, balance: -61)
         )),
         preset(9, "BW", CameraLook(
-            light: .init(exposure: -0.2, contrast: 14, highlights: 17, shadows: -33, whites: 17, blacks: 11),
-            curve: [0.03, 0.32, 0.52, 0.735, 1],
-            saturation: -100, vibrance: 0
+            light: .init(exposure: -0.5, contrast: -7, highlights: 9, shadows: 11, whites: 8, blacks: 5),
+            curves: .init(
+                main: [0.062, 0.144, 0.286, 0.44, 0.544, 0.664, 0.77, 0.886, 1],
+                red: [0.01, 0.144, 0.208, 0.31, 0.438, 0.574, 0.758, 0.882, 1],
+                green: [0.028, 0.128, 0.174, 0.26, 0.376, 0.522, 0.816, 0.924, 0.988],
+                blue: [0, 0.008, 0.228, 0.476, 0.702, 0.95, 1, 0.908, 1]
+            ),
+            saturation: -100, vibrance: 0,
+            wheels: .init(shadows: .init(0, 0, -100), midtones: .init(0, 0, 100), highlights: .init(0, 0, 43),
+                          blending: 31, balance: -78)
         )),
         preset(10, "SE", CameraLook(
-            light: .init(exposure: -0.1, contrast: 3, highlights: 16, shadows: -34, whites: 18, blacks: 8),
-            curve: [0, 0.305, 0.52, 0.74, 1],
+            light: .init(exposure: -0.39, contrast: -7, highlights: 7, shadows: 4, whites: 16, blacks: 9),
+            curves: .init(
+                main: [0.028, 0.148, 0.286, 0.438, 0.546, 0.672, 0.772, 0.872, 1],
+                red: [0.016, 0.124, 0.186, 0.298, 0.426, 0.554, 0.736, 0.874, 1],
+                green: [0, 0.106, 0.15, 0.246, 0.362, 0.502, 0.782, 0.938, 1],
+                blue: [0, 0.044, 0.244, 0.484, 0.712, 0.95, 1, 0.92, 1]
+            ),
             saturation: -100, vibrance: 0,
-            wheels: .init(shadows: (0.59, 0.27), midtones: (0.43, 0.21), highlights: (0.36, 0.17))
-        )),
+            wheels: .init(shadows: .init(0.56, 0.26, -100), midtones: .init(0.39, 0.19, 100), highlights: .init(0.24, 0.06, 54),
+                          blending: 35, balance: -62)
+        ))
     ]
 
     public static func preset(code: String) -> Preset? {

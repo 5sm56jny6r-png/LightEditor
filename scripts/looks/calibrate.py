@@ -242,7 +242,7 @@ def keep(camera, sample, size, row, pictures, clipped):
 
 def injected(camera):
     """The scenes of scenes.npz and the chart, seen by this camera: decoded colors, their
-    CIELAB in every look, and which scene each is from (-1 is the chart)."""
+    CIELAB in every look, and which scene each is from (-1 is the chart and blown white)."""
     out = camera.work / "scenes.npz"
     if out.exists() and out.stat().st_mtime > scenes.FILE.stat().st_mtime:
         kept = np.load(out)
@@ -304,6 +304,11 @@ def injected(camera):
     used = np.r_[np.arange(len(light)), np.arange(files * count, (files + 1) * count)]
     base, targets = np.concatenate(bases)[used], np.concatenate(targets, 1)[:, used]
     scene = np.r_[scene, np.full(count, -1)]
+    # Blown highlights, which the decoder gives as white and a little above: they must stay
+    # as clean as the camera's, and no scene or chart color is that bright.
+    blown = np.repeat([[1.0], [1.05], [1.25]], count // 3, 0) * np.ones(3)
+    white = np.array([color.lab(looked(look, np.full((1, 1, 3), sony.FULL)))[0] for look in camera.looks])
+    base, targets, scene = np.r_[base, blown], np.concatenate([targets, np.repeat(white, len(blown), 1)], 1), np.r_[scene, np.full(len(blown), -1)]
     np.savez(out, base=base, targets=targets, scenes=scene)
     return base, targets, scene
 

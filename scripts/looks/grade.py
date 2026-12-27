@@ -139,11 +139,15 @@ class Slider:
 
 
 def sliders(monochrome):
-    """Every control that changes colors on their own, whatever is next to them."""
+    """Every control that changes colors on their own, whatever is next to them.
+
+    At these costs hard colors match about 0.04 worse than they could, photos as well as they
+    could, and few sliders pull against each other, so a preset's Amount fades it evenly.
+    """
     def curve(key, reach, stage):
-        return [Slider(key, max(x - reach, 0), min(x + reach, 1), 0.01, stage, x, 0.002, i) for i, x in enumerate(CURVE)]
-    found = [Slider("light.exposure", -1.5, 1.5, 0.01, 0, step=0.01)]
-    found += [Slider(f"light.{name}", -100, 100, 0.015, 0) for name in LIGHT[1:]]
+        return [Slider(key, max(x - reach, 0), min(x + reach, 1), 0.04, stage, x, 0.002, i) for i, x in enumerate(CURVE)]
+    found = [Slider("light.exposure", -1.5, 1.5, 0.04, 0, step=0.01)]
+    found += [Slider(f"light.{name}", -100, 100, 0.06, 0) for name in LIGHT[1:]]
     found += curve(MAIN, 0.25, 1)
     # In a monochrome look these run before the color goes, so they set how light each
     # color gets: a channel mixer.
@@ -151,12 +155,12 @@ def sliders(monochrome):
         found += curve(key, 0.3, 1)
     if not monochrome:
         found += curve(LUMA, 0.25, 2)
-        found += [Slider("color.saturation", -100, 100, 0.015, 2), Slider("color.vibrance", -100, 100, 0.015, 2)]
-        found += [Slider(f"color.hsl.{band}.{part}", -100, 100, 0.02, 3) for band in BANDS for part in ("hue", "saturation", "luminance")]
+        found += [Slider("color.saturation", -100, 100, 0.06, 2), Slider("color.vibrance", -100, 100, 0.06, 2)]
+        found += [Slider(f"color.hsl.{band}.{part}", -100, 100, 0.08, 3) for band in BANDS for part in ("hue", "saturation", "luminance")]
     for name in RANGES:
-        found += [Slider(f"grade.{name}", -0.7, 0.7, 0.01, 4, step=0.01, part=axis) for axis in ("x", "y")]
-        found.append(Slider(f"grade.{name}.lum", -100, 100, 0.015, 4))
-    return found + [Slider("grade.blending", 0, 100, 0.01, 4, rest=50), Slider("grade.balance", -100, 100, 0.01, 4)]
+        found += [Slider(f"grade.{name}", -0.7, 0.7, 0.04, 4, step=0.002, part=axis) for axis in ("x", "y")]
+        found.append(Slider(f"grade.{name}.lum", -100, 100, 0.06, 4))
+    return found + [Slider("grade.blending", 0, 100, 0.04, 4, rest=50), Slider("grade.balance", -100, 100, 0.04, 4)]
 
 
 class Fit:
@@ -172,7 +176,7 @@ class Fit:
         self.at = {(s.key, s.part): i for i, s in enumerate(self.sliders)}
         self.low, self.high, self.rest = (np.array([getattr(s, name) for s in self.sliders], float) for name in ("low", "high", "rest"))
         self.stiffness = np.array([s.cost for s in self.sliders]) / np.maximum(self.high - self.rest, 1e-9) ** 2
-        self.stiffness[self.high <= self.rest] = 0.01 / 0.25**2
+        self.stiffness[self.high <= self.rest] = 0.04 / 0.25**2
         self.metric = self._metric()
 
     def _metric(self):
