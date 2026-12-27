@@ -367,7 +367,8 @@ def fit(camera):
     colors = np.concatenate([base] + [p[key] for _, p in taken for key in ("base", "area_base")])
     rendered = render_colors(camera, colors, current + [f[0] for f in fitted] + [{}])
     splits = np.cumsum([len(base)] + [len(p[key]) for _, p in taken for key in ("base", "area_base")])[:-1]
-    aimed = np.array([s.get("camera") in camera.info.get("bodies", [s.get("camera")]) for s, _ in taken])
+    # Apple decodes Fujifilm's DR200 and DR400 photos far too dark, which no preset can make up for.
+    aimed = np.array([s.get("camera") in camera.info.get("bodies", [s.get("camera")]) and "decodesDark" not in s for s, _ in taken])
     scores = {}
     for i, look in enumerate(camera.looks):
         params, promised, held = fitted[i]

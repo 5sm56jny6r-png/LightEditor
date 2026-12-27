@@ -249,7 +249,7 @@
    "license": "Creative Commons, By-Attribution, Share-Alike"
   },
   {
-   "name": "x-t5-playraw-55828-dscf5260",
+   "name": "x-t5-playraw-55828-dscf5260", "decodesDark": "DR200",
    "camera": "X-T5",
    "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/e/7/e7091f98f18e94ffd1dfeaa62448d6ec5eb65f22.RAF",
    "sha256": "6d1d9ae32ca6296a61c3c064331fe56850bda29793eff542a0ce4defa7da6505",
@@ -258,7 +258,7 @@
    "license": "CC-BY-NC-SA license"
   },
   {
-   "name": "x-t5-playraw-55828-dscf1994",
+   "name": "x-t5-playraw-55828-dscf1994", "decodesDark": "DR200",
    "camera": "X-T5",
    "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/0/a/0a64bef9ffe269af14d036191957c1d3dabe9f77.RAF",
    "sha256": "15d41208a589dd3b64e7939a03cfc8314e82723a0353033781a575e365d4e14d",
@@ -267,7 +267,7 @@
    "license": "CC-BY-NC-SA license"
   },
   {
-   "name": "x-t5-playraw-57206",
+   "name": "x-t5-playraw-57206", "decodesDark": "DR200",
    "camera": "X-T5",
    "url": "https://pixls-discuss.s3.dualstack.us-east-1.amazonaws.com/original/3X/c/f/cf2cc000417989109294e3d6ee8cdb425dbda814.RAF",
    "sha256": "439c88c52050d254fd92eda4a9a87a502cd484ddf1eea89e9b3723c1ebd10e5a",

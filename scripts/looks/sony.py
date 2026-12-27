@@ -8,8 +8,9 @@ ARW: no Sony software or data is used, and nothing read from a file is stored in
 The tag meanings and the order of the steps come from the documentation of
 https://github.com/751K/sony-look-bridge (MIT, © its authors); the SR2 cipher is dcraw's.
 This is a separate implementation in floating point, checked against the cameras' own JPEGs
-(`calibrate.py validate`). It leaves out what isn't color: noise reduction, sharpening,
-clarity, lens corrections and the Dynamic Range Optimizer.
+(`calibrate.py photos`). It leaves out what isn't color: noise reduction, sharpening,
+clarity and lens corrections. The Dynamic Range Optimizer isn't part of a look either; checks
+against a camera's JPEG apply the curve it stored for that photo, but not its local part.
 """
 import struct
 from dataclasses import dataclass
@@ -151,6 +152,20 @@ def _hue_matrices(blob):
 
 # --- Rendering ---
 
+def _optimized(rgb, shot):
+    """The Dynamic Range Optimizer's brightness curve for this photo: cubic Bézier pieces in stops."""
+    knots, points = (np.array(shot.get(tag, [0])) / 1024 for tag in (0x781B, 0x781C))
+    if not knots.any():
+        return rgb
+    u = np.linspace(0, 1, 33)
+    weights = np.stack([(1 - u) ** 3, 3 * u * (1 - u) ** 2, 3 * u * u * (1 - u), u ** 3], -1)
+    pieces = [i for i in range(len(knots) - 1) if knots[i + 1] > knots[i]]
+    x = np.concatenate([knots[i] + u * (knots[i + 1] - knots[i]) for i in pieces])
+    y = np.concatenate([weights @ points[3 * i:3 * i + 4] for i in pieces])
+    level = np.log2(np.maximum(rgb @ np.array([0.1495, 0.2935, 0.057]), 1))
+    return np.clip(rgb * 2 ** (np.interp(level, x, y) - level)[..., None], 0, FULL)
+
+
 def _chroma_parameters(look, weights):
     base = np.array(look[0x7842])
     offsets = [np.array(look.get(tag, [0] * 8)) for tag in (0x7843, 0x7844, 0x7845, 0x7846)]
@@ -192,6 +207,8 @@ def render(path, code, weights=DAYLIGHT, as_shot=False, fade=None, light=None):
         fade = DEFAULT_FADE.get(code, 0) if fade is None else fade
 
     rgb = sensor(path) if light is None else light
+    if as_shot:
+        rgb = _optimized(rgb, tags.shot)
     r, g, b = np.moveaxis(rgb, -1, 0)
     luma = (109 * r + 366 * g + 37 * b) / 512
     hue = (np.arctan2(r - luma, b - luma) / (2 * np.pi) * 1024 % 1024).astype(int).clip(0, 1023)
