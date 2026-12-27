@@ -211,7 +211,8 @@ def render(path, code, weights=DAYLIGHT, as_shot=False, fade=None, light=None):
     cb = np.clip(cb * np.where(cb < 0, gain[6], gain[4]) / 2, -8192, 8191)
     cr = np.clip(cr * np.where(cr < 0, gain[7], gain[5]) / 2, -8192, 8191)
 
-    knee, slope = look[0x780C][0], look[0x780D][0] / 16384
+    # The knee's position counts steps of two levels, so 4096 is half of full scale.
+    knee, slope = look[0x780C][0] * 2, look[0x780D][0] / 16384
     luma = np.where(luma > knee, knee + slope * (luma - knee), luma)
     pivot = tags.shot[0x780B][1] if fade else 0
     luma = np.clip((luma - pivot) * look[0x780E][fade] / 16384 + pivot, 0, FULL)
