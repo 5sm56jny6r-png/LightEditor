@@ -264,6 +264,56 @@ final class FeatureTourTests: XCTestCase {
         }
     }
 
+    /// Bloom and halation on the cat by the window: bloom's soft glow, then a lower
+    /// threshold that lets more of the photo glow, then film halation's red-orange
+    /// halo around the window and the cat's rim light, then both.
+    func testBloomAndHalation() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        app = UITestConfig.makeApp()
+        app.launchArguments = [
+            "-FixtureLibrary", library.path, "-ResetState", "YES", "-ApplePersistenceIgnoreState", "YES",
+            "-OpenAsset", "DSC04921.ARW", "-EditorTab", "effects",
+        ]
+        app.launch()
+        XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
+        pause(2)
+        shot("effects-original")
+
+        let bloom = element("slider.effects.bloom.amount")
+        guard reveal(bloom, label: "BLOOM") else { return XCTFail("couldn't find the bloom slider") }
+        drag(bloom, from: 0.0, to: 0.7)
+        XCTAssertNotEqual(element("value.effects.bloom.amount").label, "0", "bloom didn't change")
+        shot("bloom-70")
+        let threshold = element("slider.effects.bloom.threshold")
+        if reveal(threshold, label: "BLOOM") {
+            drag(threshold, from: 0.75, to: 0.3)
+            shot("bloom-70-threshold-low")
+            drag(threshold, from: 0.3, to: 0.75)
+        } else {
+            XCTFail("couldn't find the bloom threshold slider")
+        }
+        drag(bloom, from: 0.7, to: 0.0)
+
+        let halation = element("slider.effects.halation.amount")
+        guard reveal(halation, label: "HALATION") else { return XCTFail("couldn't find the halation slider") }
+        drag(halation, from: 0.0, to: 0.7)
+        XCTAssertNotEqual(element("value.effects.halation.amount").label, "0", "halation didn't change")
+        shot("halation-70")
+        let size = element("slider.effects.halation.size")
+        if reveal(size, label: "HALATION") {
+            drag(size, from: 0.5, to: 0.9)
+            shot("halation-70-size-90")
+        } else {
+            XCTFail("couldn't find the halation size slider")
+        }
+
+        if reveal(bloom, label: "BLOOM") {
+            drag(bloom, from: 0.0, to: 0.45)
+            shot("bloom-and-halation")
+        }
+    }
+
     /// Four-corner perspective: drag the corners onto the window frame, apply, and
     /// the photo is redrawn as if shot straight on.
     func testFourCornerPerspective() throws {

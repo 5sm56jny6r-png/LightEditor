@@ -102,6 +102,10 @@ Spikes live in `Spikes/` and write their findings to `docs/spikes/<slug>.md`. Th
   - Done: `CameraMatch` (coordinate descent on block ΔE2000, starting from the camera's look), `CameraMatchTests`, and "Match camera JPEG" on the Presets tab. On the four fixture RAWs it lands at block ΔE2000 1.1–1.6 in 1.2–2.3 s on an M4 Pro (the X-T5 Nostalgic Neg. shot goes from 17.0 to 1.5).
   - Still open: timing on the iPhone 16 Pro; remote photos (the phone has the file, so it would send the camera JPEG or run the fit); a per-photo "Match camera JPEG" bulk action; reading Fujifilm's recipe settings (grain, Color Chrome, clarity) from the RAF maker notes for what the small JPEG can't show.
 
+- [x] **Bloom and halation** (requested 2026-12-28). Effects gets Bloom (Amount, Size, Threshold), the glow of a diffusion filter or soft lens, and Halation (Amount, Size), film's red-orange halo around bright light. See `docs/spikes/halation-bloom.md`.
+  - Done: `Glow` (expanded highlights, energy-conserving bloom, fitted halation fall-off, a pyramid of separately rendered levels), with `GlowTests`, a `bloom-halation` render golden, the `glowFrame` performance budget and `GlowCheckTests` pictures. Tour: `FeatureTourTests.testBloomAndHalation`.
+  - Still open: timing on the M1 iPad Pro and iPhone 16 Pro; whether a Hue control for halation is wanted.
+
 ## M3 — Masking and AI
 
 Masks are stored as recipes, never bitmaps: shapes, brush strokes as vector paths, and AI masks as "model + seeds". Each device regenerates them, so adjustment data stays small. Apple APIs come first, so OS 27 Vision covers the AI masks (see DESIGN.md).

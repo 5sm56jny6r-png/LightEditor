@@ -70,6 +70,7 @@ Tests that need something big are skipped unless it's there:
 - `EDITORCORE_RAW_FIXTURES=<folder>` (`scripts/test.sh --raw` sets it to `Fixtures/`) runs the decode, Vision, straighten, camera-look, RAW golden and RAW performance tests.
 - `Models/` (from `scripts/fetch-models.sh`) runs the real LaMa, diffusion and depth model tests (`DepthModelTests`; `DEPTH_CHECK=<folder>` also writes the fixtures' depth maps to look at). They take about 40 s, so `scripts/test-fast.sh` skips them unless you pass `--models`. A git worktree has no `Models/`; `scripts/test-ui.sh` links the main checkout's, or run `ln -s <main checkout>/Models Models`.
 
+- `GLOW_CHECK=<folder>` makes `GlowCheckTests` write bloom and halation pictures to look at: a synthetic night scene (lamps of several sizes, a lit window, neon, a gray wall that isn't a light) and, with RAW fixtures, each RAW, in several settings. `GlowTests` checks the behavior itself.
 - `LOOK_CALIBRATION` is set by `just calibrate-looks` (see [LOOK-CALIBRATION.md](LOOK-CALIBRATION.md)), which uses `LookCalibrationTests` to decode and render. `BuiltInLookTests` checks its results on every run: gray ramps stay in order, also at half Amount, blown highlights stay white, and hues don't jump or swap.
 
 ### Recipe format
@@ -84,7 +85,7 @@ The recipe is stored in every edited photo and must decode forever.
 
 ### Render goldens
 
-Rendering is a pure function of (original, recipe), so `RenderGoldenTests` grades a synthetic 96 × 64 chart (hues across, brightness up past 1.0, a gray ramp) with 18 recipes, one per tool area plus an "everything" case. Each result is averaged into 12 × 8 blocks and compared with `Fixtures/Goldens/<case>.json`: at most 0.01 difference per block channel and 0.002 on average, in linear light. That passes GPU-to-GPU float noise and fails on any visible change. `caseChangesTheChart` makes sure no case is a silent no-op.
+Rendering is a pure function of (original, recipe), so `RenderGoldenTests` grades a synthetic 96 × 64 chart (hues across, brightness up past 1.0, a gray ramp) with 21 recipes, one per tool area plus an "everything" case. Each result is averaged into 12 × 8 blocks and compared with `Fixtures/Goldens/<case>.json`: at most 0.01 difference per block channel and 0.002 on average, in linear light. That passes GPU-to-GPU float noise and fails on any visible change. `caseChangesTheChart` makes sure no case is a silent no-op.
 
 `RawGoldenTests` does the same for each RAW in `Fixtures/` at 384 px, at a looser tolerance, to catch decoder changes (an OS update to RAW 9, a changed RAW-stage default) that would change how existing edits look.
 
@@ -104,7 +105,7 @@ Two layers, because the Simulator and the Mac aren't the devices that matter (CL
 - **`PerformanceTests`** (XCTest `measure`) times decode, grade and export. Their baselines are meant to be recorded per device in Xcode; on a Mac via `swift test` they only print numbers. Device baselines are still to record (M1.11).
 - **`PerformanceBudgetTests`** are coarse regression guards for local runs, enabled with `EDITORCORE_PERF_BUDGETS=1` (`scripts/test-all.sh` runs them as their own stage, after the parallel unit run, since GPU contention from the model tests made a 5 ms frame take 500 ms). Each prints a `BUDGET` line with the median of several runs and fails over a budget set at several times what an M4 Pro measures, with room for an M1: graph build on the slider path (0.2 ms, budget 5 ms), a 2560 px frame with a mask (7 ms, budget 60 ms), the recipe codec, and with RAW fixtures a cold preview decode (1.4 s idle, 6.5 s with the machine busy; budget 15 s) and a full-size HEIC export (7.3 s idle, 17 s busy; budget 40 s). They catch an accidental re-decode, a CPU fallback or a slow graph build, not a 10% slip; for that, measure on a device.
 
-Each measurement is also compared with this Mac model's baseline in `Packages/EditorCore/Tests/perf-baselines.json`: more than 1.5× the baseline plus 2 ms fails, which catches much smaller slips than the budgets. The budgets also cover depth (a 1536 px depth map, 140 ms on an M4 Pro), a frame with depth, luminance and color range masks, and a finished frame with four-corner perspective, a border and a turned watermark. `just record-perf` records this Mac's baselines; do it on a quiet machine, and only after a change meant to move the numbers. A Mac model with no baseline only checks the budgets.
+Each measurement is also compared with this Mac model's baseline in `Packages/EditorCore/Tests/perf-baselines.json`: more than 1.5× the baseline plus 2 ms fails, which catches much smaller slips than the budgets. The budgets also cover depth (a 1536 px depth map, 140 ms on an M4 Pro), a frame with depth, luminance and color range masks, a frame with bloom and halation at their widest (5 ms), and a finished frame with four-corner perspective, a border and a turned watermark. `just record-perf` records this Mac's baselines; do it on a quiet machine, and only after a change meant to move the numbers. A Mac model with no baseline only checks the budgets.
 
 ## Sanitizers and thread checkers
 

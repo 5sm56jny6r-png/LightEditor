@@ -8,7 +8,8 @@ enum ValueFormat {
         switch key {
         case .temperature: return "\(Int(safe.rounded())) K"
         case .exposure: return signed(safe, decimals: 2)
-        case .noiseReduction, .colorNoise, .sharpness, .detail, .gradeBlending, .vignetteMidpoint, .grainAmount, .grainSize:
+        case .noiseReduction, .colorNoise, .sharpness, .detail, .gradeBlending, .vignetteMidpoint, .grainAmount, .grainSize,
+             .bloomAmount, .bloomSize, .bloomThreshold, .halationAmount, .halationSize:
             return "\(Int(safe.rounded()))"
         default: return signed(safe, decimals: 0)
         }

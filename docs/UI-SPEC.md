@@ -96,7 +96,7 @@ From top to bottom:
      - The open wheel fits the iPhone panel without scrolling.
      
      Then Blending and Balance.
-   - **Effects:** the creative stages, in the order they're applied: a Film LUT picker and Amount; Vignette (Amount, Midpoint), applied after the crop; Grain (Amount, Size).
+   - **Effects:** the creative stages, in the order they're applied: a Film LUT picker and Amount; Bloom (Amount, Size, Threshold) and Halation (Amount, Size), on the uncropped photo; Vignette (Amount, Midpoint), applied after the crop; Grain (Amount, Size).
    - **Detail:** an info note ("Detail runs in the RAW 9 decoder…"), then Noise reduction, Color noise, Sharpness and Detail, Moiré reduction and the Lens corrections switch (the camera's lens profile). Below, **Manual Lens Corrections**: Distortion (positive fixes barrel, negative pincushion; the frame stays filled), Red/cyan fringe, Blue/yellow fringe (lateral chromatic aberration) and Lens vignetting, with its Midpoint once it's set. These grade without a re-decode; distortion and fringing show outside Masks and Retouch, like perspective.
    - **Masks:**
      - With no masks yet, a grid to create one: Subject, Sky, People, Background, Object (tap to select), Brush, Linear gradient, Radial gradient, Luminance range, Color range, Depth range (when the build bundles the depth model). AI masks are amber.
