@@ -2,7 +2,7 @@
 
 Research for the "Film stocks" presets (requested 2026-12-28): make photos from a digital camera look like good lab scans of popular negative films, especially for portraits. That means film's color, tone, grain and the way colors blend, not dirt, scratches or light leaks. Building them added three controls to Effects: **Softness**, and **Roughness** and **Color** for Grain.
 
-![The fixture DSC06383 in five film stocks, whole and at 100 %: none, Portrait 400, Pastel 400, Everyday 400, Tungsten 800, Classic B&W 400](images/film-stocks.jpg)
+![The fixture DSC06383 in five film stocks, whole and at 100 %: none, Portra 400, Pro 400H, Ultramax 400, CineStill 800T, Tri-X 400](images/film-stocks.jpg)
 
 *From `FILM_CHECK=<folder> EDITORCORE_RAW_FIXTURES=Fixtures scripts/test-fast.sh --filter FilmCheck`. Top: the whole frame at 300 px. Bottom: a 900 px crop of a 4900 px render, scaled to 300 px.*
 
@@ -21,7 +21,7 @@ Measuring the two files corrected a wrong first guess. Most "film" presets fade 
 - **Shadows lean olive-green, highlights a little cool.**
 - **Saturated colors are compressed**, but warm colors are richer. Greens are darker and less saturated. Hues barely move.
 
-The two frames couldn't be aligned pixel by pixel (they were shot from slightly different places), so these are statistics over the whole frame, not a fitted transform. "Everyday 400" follows them. The other presets apply the same lessons (deep toe, soft shoulder, chroma compression, weak tinted shadows) to what each film is known for.
+The two frames couldn't be aligned pixel by pixel (they were shot from slightly different places), so these are statistics over the whole frame, not a fitted transform. "Ultramax 400" follows them. The other presets apply the same lessons (deep toe, soft shoulder, chroma compression, weak tinted shadows) to what each film is known for.
 
 ## The new controls
 
@@ -46,22 +46,22 @@ GPU time added to a frame, from the Metal command buffer, on an M4 Pro (`GLOW_PR
 
 ## The presets
 
-Built in, in their own "Film stocks" section of the Presets tab, after the camera-independent presets. Each sets Light, Color, the color wheels and Effects (Grain, Softness, Halation, Bloom). Each is set by eye, on portraits and on the fixtures, from what its film is known for. Nothing was fitted, apart from Everyday 400's tone and colors, which were moved toward the measured Ultramax scan.
+Built in, in their own "Film stocks" section of the Presets tab, after the camera-independent presets. Each sets Light, Color, the color wheels and Effects (Grain, Softness, Halation, Bloom). Each is set by eye, on portraits and on the fixtures, from what its film is known for. Nothing was fitted, apart from Ultramax 400's tone and colors, which were moved toward the measured Ultramax scan.
 
-| Preset | Aims for | Character |
+| Preset | Film | Character |
 | --- | --- | --- |
-| Portrait 160 | Kodak Portra 160 | The softest and most natural, very fine grain |
-| Portrait 400 | Kodak Portra 400 | Warm, glowing skin and creamy highlights |
-| Portrait 800 | Kodak Portra 800 | Warmer, richer and grainier, for dim light |
-| Pastel 400 | Fujifilm Pro 400H, overexposed | Airy and pastel, mint greens, soft pink skin |
-| Everyday 400 | Kodak Ultramax 400 | Deep olive shadows, rich warm colors, darker greens |
-| Golden 200 | Kodak Gold 200 | Golden and nostalgic |
-| Vivid 100 | Kodak Ektar 100 | Vivid and crisp, deep blues, the finest grain |
-| Tungsten 800 | CineStill 800T | Teal shadows and red halos round the lights |
-| Classic B&W 400 | Kodak Tri-X 400 | Punchy, deep blacks, gritty grain |
-| Soft B&W 400 | Ilford HP5 Plus | Softer, with a long tonal range |
+| Portra 160 | Kodak Portra 160 | The softest and most natural, very fine grain |
+| Portra 400 | Kodak Portra 400 | Warm, glowing skin and creamy highlights |
+| Portra 800 | Kodak Portra 800 | Warmer, richer and grainier, for dim light |
+| Pro 400H | Fujifilm Pro 400H, overexposed | Airy and pastel, mint greens, soft pink skin |
+| Ultramax 400 | Kodak Ultramax 400 | Deep olive shadows, rich warm colors, darker greens |
+| Gold 200 | Kodak Gold 200 | Golden and nostalgic |
+| Ektar 100 | Kodak Ektar 100 | Vivid and crisp, deep blues, the finest grain |
+| CineStill 800T | CineStill 800T | Teal shadows and red halos round the lights |
+| Tri-X 400 | Kodak Tri-X 400 | Punchy, deep blacks, gritty grain |
+| HP5 Plus | Ilford HP5 Plus | Softer, with a long tonal range |
 
-The names are generic for now. Film names are trademarks, and App Store text never uses them. Whether the app can show them (as other editors do) is the maintainer's call.
+They're named after their films (the maintainer's call, 2026-12-28), as the Fujifilm simulations are. Film names are trademarks, so App Store text never uses them, and Settings › Licenses says they belong to their owners.
 
 Rules they follow, checked by `BuiltInLookTests` and `PresetSafetyTests` with the other built-ins:
 

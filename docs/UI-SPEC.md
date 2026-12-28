@@ -128,7 +128,7 @@ From top to bottom:
      - Masks, Retouch and Crop show the photo without its border; the histogram leaves the frame out.
    - **Presets:** 3-column grids of tiles rendered live from the current photo, in these sections:
      - Presets: Original and the built-ins.
-     - Film stocks: ten looks after popular negative films, with their grain, softness and glow, under generic names (Portrait 400, Everyday 400, Classic B&W 400…). A caption follows: "Inspired by classic negative films: their color, grain, softness and glow."
+     - Film stocks: ten looks after popular negative films, with their grain, softness and glow, named after their films (Portra 400, Ultramax 400, Tri-X 400…); Settings › Licenses notes they're trademarks of their owners. A caption follows: "Inspired by classic negative films: their color, grain, softness and glow."
      - Adaptive (AI masks).
      - Fujifilm film simulations.
      - My presets, plus "Import…". Saving a preset ("New preset") takes the look only: never Crop, Detail, the saved image size, or the border and watermark.

@@ -149,7 +149,7 @@ struct SettingsSheet: View {
                     } header: {
                         Text("Licenses")
                     } footer: {
-                        Text("Fujifilm film simulation names are trademarks of FUJIFILM Corporation, and Sony and Creative Look of Sony Group Corporation, used only to say which look a preset aims for. LightEditor isn't affiliated with Fujifilm, Sony, Adobe or Apple.")
+                        Text("Fujifilm film simulation names are trademarks of FUJIFILM Corporation, and Sony and Creative Look of Sony Group Corporation. Film names such as Portra, Ektar, Tri-X, HP5 and CineStill are trademarks of their owners. All are used only to say which look a preset aims for. LightEditor isn't affiliated with Fujifilm, Sony, Kodak, Ilford, CineStill, Adobe or Apple.")
                     }
                 }
                 .themedListRows()
