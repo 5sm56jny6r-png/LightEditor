@@ -58,7 +58,7 @@ public enum XMPImporter {
         "ColorGradeHighlightLum": (.gradeLuminance(.highlights), 1),
         "ColorGradeGlobalLum": (.gradeLuminance(.global), 1),
         "Clarity2012": (.clarity, 1), "Texture": (.texture, 1), "Dehaze": (.dehaze, 1),
-        "GrainAmount": (.grainAmount, 1), "GrainSize": (.grainSize, 1),
+        "GrainAmount": (.grainAmount, 1), "GrainSize": (.grainSize, 1), "GrainFrequency": (.grainRoughness, 1),
         "PerspectiveVertical": (.perspectiveVertical, 1), "PerspectiveHorizontal": (.perspectiveHorizontal, 1),
     ]
 

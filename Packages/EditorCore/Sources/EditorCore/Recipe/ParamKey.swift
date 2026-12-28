@@ -126,6 +126,12 @@ extension ParamKey {
     public static let vignetteMidpoint = ParamKey("effects.vignette.midpoint")
     public static let grainAmount = ParamKey("effects.grain.amount")
     public static let grainSize = ParamKey("effects.grain.size")
+    /// How uneven the grain is: 0 is the fine, even grain of every version before 1.0.19.
+    public static let grainRoughness = ParamKey("effects.grain.roughness")
+    /// How much each color gets grain of its own, as the three dye layers of color film do.
+    public static let grainColor = ParamKey("effects.grain.color")
+    /// Film's softer fine detail, with colors that bleed a little into each other.
+    public static let softness = ParamKey("effects.softness")
     public static let bloomAmount = ParamKey("effects.bloom.amount")
     public static let bloomSize = ParamKey("effects.bloom.size")
     public static let bloomThreshold = ParamKey("effects.bloom.threshold")

@@ -314,6 +314,68 @@ final class FeatureTourTests: XCTestCase {
         }
     }
 
+    /// The film-stock presets on the cat by the window (the tour's only RAW): a few looks
+    /// from the Film stocks section,
+    /// then Portrait 400's new Effects controls, Softness and the grain's Roughness and
+    /// Color, pushed further.
+    func testFilmStocks() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        app = UITestConfig.makeApp()
+        app.launchArguments = [
+            "-FixtureLibrary", library.path, "-ResetState", "YES", "-ApplePersistenceIgnoreState", "YES",
+            "-OpenAsset", "DSC04921.ARW", "-EditorTab", "presets",
+        ]
+        app.launch()
+        XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
+        pause(2)
+        shot("original")
+
+        let header = app.staticTexts["FILM STOCKS"].firstMatch
+        for _ in 0..<12 where !(header.exists && header.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.68)),
+                       withVelocity: .default, thenHoldForDuration: 0.15)
+        }
+        // Down the section, then back up to Portrait 400 for the Effects part.
+        for (look, down) in [("Portrait 160", true), ("Pastel 400", true), ("Everyday 400", true), ("Tungsten 800", true),
+                             ("Classic B&W 400", true), ("Portrait 400", false)] {
+            let tile = element("preset.\(look)")
+            let (from, to): (CGFloat, CGFloat) = down ? (0.84, 0.74) : (0.68, 0.78)
+            for _ in 0..<8 where !(tile.exists && tile.isHittable) {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)),
+                           withVelocity: .default, thenHoldForDuration: 0.15)
+            }
+            guard tile.exists, tile.isHittable else { XCTFail("no \(look) tile"); continue }
+            tile.tap()
+            pause(1.5)
+            shot("film-\(look.lowercased().replacingOccurrences(of: " ", with: "-").replacingOccurrences(of: "&", with: "and"))")
+        }
+
+        tab("Effects")
+        let softness = element("slider.effects.softness")
+        guard reveal(softness, label: "SOFTNESS") else { return XCTFail("couldn't find the softness slider") }
+        XCTAssertEqual(element("value.effects.softness").label, "40", "Portrait 400 didn't set Softness")
+        shot("portrait-400-effects")
+        drag(softness, from: 0.4, to: 1.0)
+        shot("softness-100")
+        drag(softness, from: 1.0, to: 0.4)
+
+        // The last sliders of the panel: tapping their own labels scrolls them up.
+        let roughness = element("slider.effects.grain.roughness")
+        let color = element("slider.effects.grain.color")
+        _ = reveal(roughness, label: "Roughness")
+        guard reveal(color, label: "Roughness") else { return XCTFail("couldn't find the grain sliders") }
+        shot("grain-controls")
+        let amount = element("slider.effects.grain.amount")
+        if amount.exists, amount.isHittable { drag(amount, from: 0.16, to: 0.6) }
+        drag(roughness, from: 0.4, to: 0.9)
+        drag(color, from: 0.2, to: 0.8)
+        XCTAssertNotEqual(element("value.effects.grain.color").label, "20", "grain color didn't change")
+        shot("grain-rough-and-colored")
+    }
+
     /// Four-corner perspective: drag the corners onto the window frame, apply, and
     /// the photo is redrawn as if shot straight on.
     func testFourCornerPerspective() throws {

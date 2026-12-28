@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 /// Amount values, and edge-case / malformed inputs.
 @Suite(.serialized) struct PresetSafetyTests {
     private static var allBuiltInPresets: [Preset] {
-        BuiltInPresets.all + FilmSimulations.presets + SonyLooks.presets + AdaptivePresets.all
+        BuiltInPresets.all + FilmSimulations.presets + SonyLooks.presets + AdaptivePresets.all + FilmStocks.presets
     }
 
     /// Every built-in preset has a distinct ID so SwiftUI lists and selection state

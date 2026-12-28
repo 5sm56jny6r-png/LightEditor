@@ -9,7 +9,7 @@ enum ValueFormat {
         case .temperature: return "\(Int(safe.rounded())) K"
         case .exposure: return signed(safe, decimals: 2)
         case .noiseReduction, .colorNoise, .sharpness, .detail, .gradeBlending, .vignetteMidpoint, .grainAmount, .grainSize,
-             .bloomAmount, .bloomSize, .bloomThreshold, .halationAmount, .halationSize:
+             .bloomAmount, .bloomSize, .bloomThreshold, .halationAmount, .halationSize, .softness, .grainRoughness, .grainColor:
             return "\(Int(safe.rounded()))"
         default: return signed(safe, decimals: 0)
         }

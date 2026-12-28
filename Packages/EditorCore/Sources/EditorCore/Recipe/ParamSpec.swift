@@ -163,10 +163,13 @@ public enum ParamCatalog {
             scalar(.bloomThreshold, "Bloom threshold", .effects, range: 0...100, defaultValue: 75),
             scalar(.halationAmount, "Halation", .effects, range: 0...100),
             scalar(.halationSize, "Halation size", .effects, range: 0...100, defaultValue: 50),
+            scalar(.softness, "Softness", .effects, range: 0...100),
             scalar(.vignetteAmount, "Vignette", .effects),
             scalar(.vignetteMidpoint, "Midpoint", .effects, range: 0...100, defaultValue: 50),
             scalar(.grainAmount, "Grain", .effects, range: 0...100),
             scalar(.grainSize, "Grain size", .effects, range: 0...100, defaultValue: 25),
+            scalar(.grainRoughness, "Grain roughness", .effects, range: 0...100),
+            scalar(.grainColor, "Grain color", .effects, range: 0...100),
 
             // Detail defaults come from the RAW decoder for each camera.
             scalar(.noiseReduction, "Noise reduction", .detail, range: 0...100, defaultValue: nil, stage: .rawDecode),

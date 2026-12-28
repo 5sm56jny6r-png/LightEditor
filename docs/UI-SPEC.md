@@ -96,7 +96,7 @@ From top to bottom:
      - The open wheel fits the iPhone panel without scrolling.
      
      Then Blending and Balance.
-   - **Effects:** the creative stages, in the order they're applied: a Film LUT picker and Amount; Bloom (Amount, Size, Threshold) and Halation (Amount, Size), on the uncropped photo; Vignette (Amount, Midpoint), applied after the crop; Grain (Amount, Size).
+   - **Effects:** the creative stages, in the order they're applied: a Film LUT picker and Amount; Softness (Amount), Bloom (Amount, Size, Threshold) and Halation (Amount, Size), on the uncropped photo; Vignette (Amount, Midpoint), applied after the crop; Grain (Amount, Size, Roughness, Color).
    - **Detail:** an info note ("Detail runs in the RAW 9 decoder…"), then Noise reduction, Color noise, Sharpness and Detail, Moiré reduction and the Lens corrections switch (the camera's lens profile). Below, **Manual Lens Corrections**: Distortion (positive fixes barrel, negative pincushion; the frame stays filled), Red/cyan fringe, Blue/yellow fringe (lateral chromatic aberration) and Lens vignetting, with its Midpoint once it's set. These grade without a re-decode; distortion and fringing show outside Masks and Retouch, like perspective.
    - **Masks:**
      - With no masks yet, a grid to create one: Subject, Sky, People, Background, Object (tap to select), Brush, Linear gradient, Radial gradient, Luminance range, Color range, Depth range (when the build bundles the depth model). AI masks are amber.
@@ -126,8 +126,10 @@ From top to bottom:
      - **Watermark** switch, off by default. When on: a Text · Logo switch. Text: an empty text field, focused ("Your watermark, e.g. © Your Name"); there's no default text, and an empty watermark draws nothing. Logo: "Choose Logo…" opens the file picker for PNG, JPEG, HEIC, TIFF, PDF or SVG (an SVG is converted to a vector PDF); once chosen, a thumbnail, the file's name and "Replace…". Then a 3 × 3 position grid with the position's name, color chips White · Black · picker (text only; a logo keeps its colors), and Size (Height for a logo), Angle, Opacity and Margin sliders. The watermark sits on the photo, inside its margin; long text and wide logos shrink to fit, and a logo keeps its aspect ratio.
      - **On the photo**, while the Finish tab is open, the watermark has a dashed frame: drag it anywhere (it snaps to the photo's center lines; the grid then reads "Placed by hand" and Margin hides), drag the corner handle to resize and turn it at once, or pinch and rotate on a touch screen; it snaps to right angles. Double-tap straightens it, and tapping a grid cell puts it back on the grid. Text and vector logos are set at the export's pixel size, never scaled as bitmaps; turned watermarks are drawn at twice the size and scaled down with Lanczos.
      - Masks, Retouch and Crop show the photo without its border; the histogram leaves the frame out.
-   - **Presets:** 3-column grids of tiles rendered live from the current photo, in three sections:
+   - **Presets:** 3-column grids of tiles rendered live from the current photo, in these sections:
      - Presets: Original and the built-ins.
+     - Film stocks: ten looks after popular negative films, with their grain, softness and glow, under generic names (Portrait 400, Everyday 400, Classic B&W 400…). A caption follows: "Inspired by classic negative films: their color, grain, softness and glow."
+     - Adaptive (AI masks).
      - Fujifilm film simulations.
      - My presets, plus "Import…". Saving a preset ("New preset") takes the look only: never Crop, Detail, the saved image size, or the border and watermark.
 

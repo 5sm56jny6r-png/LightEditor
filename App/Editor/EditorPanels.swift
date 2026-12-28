@@ -171,7 +171,9 @@ struct EffectsPanel: View {
                 }
             }
 
-            PanelHeader(title: "Bloom", model: model, group: .effects)
+            PanelHeader(title: "Softness", model: model, group: .effects)
+            ParamSlider(model: model, key: .softness, label: "Amount")
+            PanelHeader(title: "Bloom")
             ParamSlider(model: model, key: .bloomAmount, label: "Amount")
             ParamSlider(model: model, key: .bloomSize, label: "Size")
             ParamSlider(model: model, key: .bloomThreshold, label: "Threshold")
@@ -184,6 +186,8 @@ struct EffectsPanel: View {
             PanelHeader(title: "Grain")
             ParamSlider(model: model, key: .grainAmount, label: "Amount")
             ParamSlider(model: model, key: .grainSize, label: "Size")
+            ParamSlider(model: model, key: .grainRoughness, label: "Roughness")
+            ParamSlider(model: model, key: .grainColor, label: "Color")
         }
         .fileImporter(isPresented: $importingLUT, allowedContentTypes: [.item]) { result in
             if case .success(let url) = result, let ref = model.app.importLUT(url) {
@@ -348,6 +352,14 @@ struct PresetsPanel: View {
                     PresetTile(model: model, preset: preset, title: preset.name)
                 }
             }
+            PanelHeader(title: "Film stocks")
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(FilmStocks.presets) { preset in
+                    PresetTile(model: model, preset: preset, title: preset.name)
+                }
+            }
+            Text("Inspired by classic negative films: their color, grain, softness and glow.")
+                .font(.caption2).foregroundStyle(Theme.textSecondary)
             PanelHeader(title: "Adaptive (AI masks)")
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(AdaptivePresets.all) { preset in
