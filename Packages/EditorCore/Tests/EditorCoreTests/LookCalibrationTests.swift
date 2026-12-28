@@ -21,6 +21,8 @@ import Testing
         var pictures: [Picture]?
         var variants: [Variant]?
         var looks: [String]?
+        /// The make of the camera the looks are for, if not their own.
+        var make: String?
         /// Off when the reference is made from the sensor's own frame, on for a camera JPEG.
         var lensCorrection: Bool?
     }
@@ -66,8 +68,10 @@ import Testing
 
     /// The built-in presets' parameters, to compare new ones with.
     private func current(_ job: Job, _ folder: URL) throws {
+        let info = SourceInfo(isRAW: true, cameraMake: job.make, nativeSize: .zero, decoderVersion: "9", supportedDecoderVersions: ["9"], defaults: .generic)
         for look in job.looks ?? [] {
-            let params = (SonyLooks.preset(code: look) ?? FilmSimulations.preset(named: look))?.params ?? [:]
+            let preset = SonyLooks.preset(code: look) ?? FilmSimulations.preset(named: look)
+            let params = preset?.fitted(to: info).params ?? [:]
             try JSONEncoder().encode(Dictionary(uniqueKeysWithValues: params.map { ($0.key.rawValue, $0.value) })).write(to: folder.appending(path: look + ".current.json"))
         }
     }

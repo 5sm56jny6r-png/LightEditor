@@ -54,7 +54,13 @@ AGENT = "look-calibration/1.0"
 class Camera:
     def __init__(self, name):
         self.name = name
-        self.info = json.loads((HERE / "cameras" / f"{name}.json").read_text())
+        read = lambda name: json.loads((HERE / "cameras" / f"{name}.json").read_text())
+        self.info = read(name)
+        if "body" in self.info:
+            # One brand's looks on another's photos: the photos and body of one, the looks of the other.
+            looks = {key: value for key, value in read(self.info["looksFrom"]).items() if key in ("looks", "monochrome", "measurements", "extra")}
+            self.other = Camera(self.info["looksFrom"])
+            self.info = {**read(self.info["body"]), **looks, **self.info}
         self.work = ROOT / "build/looks" / name
         self.work.mkdir(parents=True, exist_ok=True)
         self.model = self.info["model"]
@@ -78,6 +84,49 @@ def as_shot(model, path, look, measurements):
     if model == "sony":
         return sony.render(path, look, as_shot=True)
     return fuji.render(look, measurements, fuji.sensor(path, measurements))
+
+
+def patches(image, width, height):
+    """The chart's patches in a picture of it, in the order their colors were given."""
+    where = chart.cells()[np.argsort(chart.order())]
+    return color.blocks(color.shrink(crop_to(image, width / height), width, height), CELL).reshape(-1, image.shape[-1])[where]
+
+
+def from_light(template, path, sensor):
+    """The matrix from light (XYZ) to what `sensor` reads, by the chart written into `template`."""
+    chart.write(template, path)
+    size = grid_size(rawbins.camera_jpeg(template).shape)
+    return np.linalg.lstsq(chart.chart_light(), patches(sensor(path), *size), rcond=None)[0]
+
+
+def exposed(colors, lightness, look):
+    """Stops that give `colors` (XYZ) the median L* `lightness` in a look."""
+    low, high = -6.0, 5.0
+    for _ in range(16):
+        stops = (low + high) / 2
+        seen = np.median(color.lab(look((colors * 2**stops)[None])[0])[:, 0])
+        low, high = (stops, high) if seen < min(max(lightness, 20), 70) else (low, stops)
+    return stops
+
+
+def sony_to_fuji(camera):
+    """The matrix from `sony.sensor` to what `fuji.sensor` reads of the same scene.
+
+    The cameras expose differently: for a picture as bright, one fills more of its sensor than
+    the other. So the matrix also holds the usual difference between a scene exposed for ST
+    and for Provia, each camera's standard look."""
+    kept = camera.work / "across.npy"
+    if not kept.exists():
+        own, other, measurements = camera.cached(camera.info["template"]), camera.other.cached(camera.other.info["template"]), camera.measurements()
+        to_sony = from_light(own, camera.work / "across.arw", sony.sensor)
+        to_fuji = from_light(other, camera.work / "across.raf", lambda path: fuji.sensor(path, measurements, lens=False))
+        for extension in ("arw", "raf"):
+            (camera.work / f"across.{extension}").unlink()
+        apart = [exposed(sample, lightness, lambda light: fuji.render("Provia", measurements, light @ to_fuji))
+                 - exposed(sample, lightness, lambda light: sony.render(own, "ST", light=light @ to_sony)) for _, sample, lightness in scenes.load()]
+        print(f"  the same picture takes {np.median(apart):+.2f} EV on the other camera's sensor ({np.percentile(apart, 10):+.2f} to {np.percentile(apart, 90):+.2f})")
+        np.save(kept, np.linalg.inv(to_sony) @ to_fuji * 2 ** np.median(apart))
+    return np.load(kept)
 
 
 def grid_size(shape):
@@ -151,10 +200,10 @@ def render_colors(camera, colors, presets):
 def _measure(job):
     """What one RAW's sensor data says: how close our picture of it is to the camera's JPEG,
     and the photo in every look on the grid."""
-    model, path, sample, looks, measurements, width, height = job
+    model, path, sample, looks, measurements, across, width, height = job
     fitted = lambda image: color.shrink(crop_to(image, width / height), width, height)
     row, jpeg = None, fitted(rawbins.camera_jpeg(path))
-    if sample.get("look") and model != "jpeg":
+    if sample.get("look") in looks and model != "jpeg":
         shot, made = color.blocks(jpeg, CELL), color.blocks(fitted(as_shot(model, path, sample["look"], measurements)), CELL)
         usable = shot.max(-1) < 0.97
         p, q = color.lab(shot)[usable], color.lab(made)[usable]
@@ -169,6 +218,9 @@ def _measure(job):
     elif model == "sony":
         light = fitted(sony.sensor(path))
         pictures = [sony.render(path, look, light=light) for look in looks]
+    elif model == "fuji-on-sony":
+        light = fitted(sony.sensor(path)) @ across
+        pictures = [fuji.render(look, measurements, light) for look in looks]
     else:
         light = fitted(fuji.sensor(path, measurements, lens=False))
         pictures = [fuji.render(look, measurements, light) for look in looks]
@@ -182,6 +234,7 @@ def scored(sample):
 
 def photos(camera):
     """Every sample RAW, a few at a time: they're large, and only small results are kept."""
+    across = sony_to_fuji(camera) if camera.model == "fuji-on-sony" else None
     wanted = [s for s in camera.info["samples"] if not (camera.work / f"{s['name']}.photo.npz").exists()]
     for start in range(0, len(wanted), BATCH):
         batch, paths = [], {}
@@ -206,7 +259,7 @@ def photos(camera):
         # Reference pictures are made from the sensor's own frame; JPEGs have lens corrections.
         swift(camera, {"step": "decode", "lensCorrection": camera.model == "jpeg", "raws": [
             {"name": s["name"], "path": str(paths[s["name"]]), "width": sizes[s["name"]][0], "height": sizes[s["name"]][1]} for s in batch if scored(s)]})
-        jobs = [(camera.model, paths[s["name"]], s, camera.looks, camera.measurements(), *sizes[s["name"]]) for s in batch]
+        jobs = [(camera.model, paths[s["name"]], s, camera.looks, camera.measurements(), across, *sizes[s["name"]]) for s in batch]
         with ProcessPoolExecutor(BATCH) as pool:
             for sample, (row, pictures, clipped) in zip(batch, pool.map(_measure, jobs)):
                 keep(camera, sample, sizes[sample["name"]], row, pictures, clipped)
@@ -250,33 +303,24 @@ def injected(camera):
     template, measurements = camera.cached(camera.info["template"]), camera.measurements()
     count = chart.COLUMNS * chart.ROWS
     width, height = grid_size(rawbins.camera_jpeg(template).shape)
-    # Where the patches are, in the order their colors were given.
-    where = chart.cells()[np.argsort(chart.order())]
-
-    def patches(image):
-        return color.blocks(color.shrink(crop_to(image, width / height), width, height), CELL).reshape(-1, image.shape[-1])[where]
+    across = sony_to_fuji(camera) if camera.model == "fuji-on-sony" else None
 
     def sensor(path):
-        return sony.sensor(path) if camera.model == "sony" else fuji.sensor(path, measurements, lens=False)
+        return fuji.sensor(path, measurements, lens=False) if camera.model == "fuji" else sony.sensor(path)
 
     def looked(look, light):
-        return sony.render(template, look, light=light) if camera.model == "sony" else fuji.render(look, measurements, light)
+        if camera.model == "sony":
+            return sony.render(template, look, light=light)
+        return fuji.render(look, measurements, light if across is None else light @ across)
 
     # The chart's known light against what the sensor made of it: from light to sensor.
-    path = camera.work / f"chart.{camera.extension}"
-    chart.write(template, path)
-    to_sensor = np.linalg.lstsq(chart.chart_light(), patches(sensor(path)), rcond=None)[0]
+    to_sensor = from_light(template, camera.work / f"chart.{camera.extension}", sensor)
     with rawpy.imread(str(template)) as raw:
         reach = chart.camera_from_light(raw)
     light, scene = [], []
     for index, (colors, sample, lightness) in enumerate(scenes.load()):
         # Exposed so that this camera's picture is as bright as the photographer's.
-        low, high = -6.0, 5.0
-        for _ in range(16):
-            stops = (low + high) / 2
-            seen = np.median(color.lab(looked(camera.looks[0], (sample * 2**stops @ to_sensor)[None])[0])[:, 0])
-            low, high = (stops, high) if seen < min(max(lightness, 20), 70) else (low, stops)
-        colors = np.clip(colors * 2**stops, 0, None)
+        colors = np.clip(colors * 2 ** exposed(sample, lightness, lambda light: looked(camera.looks[0], light @ to_sensor)), 0, None)
         colors = colors[(colors @ reach).max(1) < 0.9]
         light.append(colors)
         scene += [index] * len(colors)
@@ -286,7 +330,8 @@ def injected(camera):
 
     def reference(path):
         seen = sensor(path)
-        return np.array([color.lab(patches(looked(look, seen))) for look in camera.looks])
+        return np.array([color.lab(patches(looked(look, seen), width, height)) for look in camera.looks])
+    patch = chart.cells()[np.argsort(chart.order())]
     bases, targets = [], []
     for start in range(0, files + 1, BATCH):
         paths = []
@@ -298,7 +343,7 @@ def injected(camera):
         with ThreadPoolExecutor(3) as pool:
             targets += list(pool.map(reference, paths))
         for path in paths:
-            bases.append(color.blocks(floats(path.with_suffix(".base"), (height, width)), CELL).reshape(-1, 3)[where])
+            bases.append(color.blocks(floats(path.with_suffix(".base"), (height, width)), CELL).reshape(-1, 3)[patch])
             path.with_suffix(".base").unlink()
             path.unlink()
     used = np.r_[np.arange(len(light)), np.arange(files * count, (files + 1) * count)]
@@ -361,7 +406,7 @@ def fit(camera):
     else:
         base, targets, scene = injected(camera)
     print(f"  {len(base)} colors from {len(set(scene.tolist()) - {-1})} scenes")
-    swift(camera, {"step": "current", "looks": camera.looks})
+    swift(camera, {"step": "current", "looks": camera.looks, "make": camera.info.get("body")})
     current = [json.loads((camera.work / f"{look}.current.json").read_text()) for look in camera.looks]
     vibrance = grade.Vibrance(render_colors(camera, grade.Vibrance.colors(), [{"color.vibrance": a} for a in grade.Vibrance.AMOUNTS]))
     folds = [f for f in range(FOLDS) if ((scene >= 0) & (scene % FOLDS == f)).any()]

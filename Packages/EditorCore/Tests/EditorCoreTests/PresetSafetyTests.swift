@@ -166,7 +166,7 @@ import UniformTypeIdentifiers
             let decoded = try await decoder.decode(source, rawStage: RawStageParams(), longEdge: 96)
             let inputs = GradeInputs(defaults: decoded.info.defaults, luts: lutStore)
             let amounts = index == 0 ? [0.0, 0.5, 1.0] : [1.0]
-            for preset in Self.allBuiltInPresets + lutPresets + [xmpPreset] {
+            for preset in Self.allBuiltInPresets + FilmSimulations.onSony + lutPresets + [xmpPreset] {
                 for amount in amounts {
                     let recipe = Recipe().applying(preset, amount: amount, defaults: decoded.info.defaults, stamp: clock.now())
                     let thumb = ThumbnailRenderer.render(recipe, base: decoded.image, inputs: inputs, longEdge: 64)
@@ -211,7 +211,7 @@ import UniformTypeIdentifiers
             let aiStore = AIMaskStore(photoKey: source.key, directory: dir.appending(path: "ai", directoryHint: .isDirectory))
             let inputs = GradeInputs(defaults: decoded.info.defaults, luts: lutStore, aiMasks: aiStore)
 
-            var presets = Self.allBuiltInPresets + lutPresets + [xmpPreset]
+            var presets = Self.allBuiltInPresets + FilmSimulations.onSony + lutPresets + [xmpPreset]
             if let cameraLook = decoded.info.cameraLook { presets.append(cameraLook) }
             if let cameraJPEG = CameraMatch.cameraJPEG(url) {
                 let matched = try CameraMatch.fit(recipe: Recipe(), base: decoded.image, reference: cameraJPEG,

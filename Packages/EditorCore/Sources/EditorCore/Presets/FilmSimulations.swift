@@ -5,14 +5,15 @@ import ImageIO
 /// of the simulation a RAF (or Fuji JPEG) was shot with.
 ///
 /// The presets are approximations built from this app's own controls, fitted to what an
-/// X-T5 makes of the same RAWs (see `CameraLook`). They are not Fujifilm's rendering, and
+/// X-T5 makes of the same RAWs (see `CameraLook`); Sony RAWs get their own version
+/// (`Preset.fitted(to:)`). They are not Fujifilm's rendering, and
 /// the names are Fujifilm's trademarks, used only to say which look they aim for.
 public enum FilmSimulations {
     public static let collection = "Fujifilm"
 
     private static func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "00000000-0000-0000-0001-%012d", n))! }
 
-    private static func preset(_ n: Int, _ name: String, _ look: CameraLook) -> Preset {
+    static func preset(_ n: Int, _ name: String, _ look: CameraLook) -> Preset {
         var preset = Preset(id: id(n), name: name, groups: [.light, .color, .grade, .effects], params: look.params, isBuiltIn: true)
         preset.collection = collection
         return preset

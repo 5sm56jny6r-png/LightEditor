@@ -36,6 +36,8 @@ public protocol RemoteDecoding: Sendable {
 /// What the decoder learned about a source: camera, size, decoder and defaults.
 public struct SourceInfo: Sendable, Hashable, Codable {
     public var isRAW: Bool
+    /// As the file names it, e.g. "SONY". Nil from a device with an app older than 1.0.18.
+    public var cameraMake: String?
     public var cameraModel: String?
     /// Oriented native pixel size.
     public var nativeSize: CGSize
@@ -365,6 +367,7 @@ public actor RawDecoder {
         if [5, 6, 7, 8].contains(raw.orientation.rawValue) { size = CGSize(width: size.height, height: size.width) }
         return SourceInfo(
             isRAW: true,
+            cameraMake: Self.properties(source.url).flatMap { Self.tiffText(kCGImagePropertyTIFFMake, in: $0) },
             cameraModel: Self.cameraModel(source.url),
             nativeSize: size,
             decoderVersion: preferred,
@@ -473,8 +476,12 @@ public actor RawDecoder {
     }
 
     private static func cameraModel(in properties: [CFString: Any]) -> String? {
+        tiffText(kCGImagePropertyTIFFModel, in: properties)
+    }
+
+    private static func tiffText(_ key: CFString, in properties: [CFString: Any]) -> String? {
         guard let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] else { return nil }
-        return (tiff[kCGImagePropertyTIFFModel] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (tiff[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
