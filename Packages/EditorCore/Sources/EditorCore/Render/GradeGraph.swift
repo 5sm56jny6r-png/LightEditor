@@ -90,10 +90,10 @@ public struct GradeInputs: Sendable {
     /// AI-filled patches for Remove spots.
     public var inpaints: (any InpaintProvider)?
     /// A smaller copy of the base image (same framing) for the wide blurs behind
-    /// clarity and dehaze. They only carry broad brightness, so blurring a small
-    /// copy and enlarging it looks the same and is far cheaper than blurring
-    /// hundreds of full-resolution pixels around everything on screen. Full-size
-    /// exports use one too, which also keeps their memory down.
+    /// clarity, dehaze, bloom and halation. They only carry broad brightness, so
+    /// blurring a small copy and enlarging it looks the same and is far cheaper than
+    /// blurring hundreds of full-resolution pixels around everything on screen.
+    /// Full-size exports use one too, which also keeps their memory down.
     public nonisolated(unsafe) var presenceGuide: CIImage?
 
     public init(defaults: PhotoDefaults, luts: (any LUTProvider)? = nil, applyGeometry: Bool = true, showClipping: Bool = false,
@@ -116,6 +116,22 @@ public struct GradeInputs: Sendable {
 /// same recipe match.
 public enum GradeGraph {
     public static func apply(_ recipe: Recipe, to base: CIImage, inputs: GradeInputs) -> CIImage {
+        var image = graded(recipe, base, inputs)
+        // Not while an HSL band is shown, which turns the rest of the photo gray.
+        if inputs.hslSelection == nil, Glow.isActive(recipe) {
+            image = Glow.apply(recipe, to: image, source: glowSource(recipe, image: image, inputs: inputs))
+        }
+        if inputs.applyGeometry { image = geometry(image, recipe) }
+        image = vignette(image, recipe)
+        image = grain(image, recipe)
+        if inputs.showClipping { image = Kernels.compiled.clipping.apply(extent: image.extent, arguments: [image]) ?? image }
+        // Last, on the cropped photo: a white border isn't clipping.
+        if inputs.applyGeometry && inputs.applyFinishing { image = FinishingRenderer.apply(recipe, to: image, files: inputs.luts) }
+        return image
+    }
+
+    /// The color stages, through the film LUT: everything before the glow and geometry.
+    private static func graded(_ recipe: Recipe, _ base: CIImage, _ inputs: GradeInputs) -> CIImage {
         var image = beforeToneCurves(recipe, base, inputs)
         image = ToneCurves.apply(recipe, to: image)
         image = color(image, recipe)
@@ -126,14 +142,23 @@ public enum GradeGraph {
         image = colorGrade(image, recipe)
         let masks = recipe.masks
         if !masks.isEmpty { image = MaskRenderer.apply(masks, to: image, inputs: inputs) }
-        image = lut(image, recipe, inputs.luts)
-        if inputs.applyGeometry { image = geometry(image, recipe) }
-        image = vignette(image, recipe)
-        image = grain(image, recipe)
-        if inputs.showClipping { image = Kernels.compiled.clipping.apply(extent: image.extent, arguments: [image]) ?? image }
-        // Last, on the cropped photo: a white border isn't clipping.
-        if inputs.applyGeometry && inputs.applyFinishing { image = FinishingRenderer.apply(recipe, to: image, files: inputs.luts) }
-        return image
+        return lut(image, recipe, inputs.luts)
+    }
+
+    /// What bloom's and halation's wide blurs start from when the photo is too big to
+    /// blur directly (zoomed-in tiles, full-size exports): the presence guide, graded
+    /// the same way. Nil blurs the photo itself.
+    private static func glowSource(_ recipe: Recipe, image: CIImage, inputs: GradeInputs) -> CIImage? {
+        guard let guide = inputs.presenceGuide,
+              max(image.extent.width, image.extent.height) > Glow.maxSourceLongEdge,
+              max(guide.extent.width, guide.extent.height) < max(image.extent.width, image.extent.height)
+        else { return nil }
+        var guideInputs = inputs
+        guideInputs.presenceGuide = nil
+        guideInputs.maskOverlay = nil
+        guideInputs.hslSelection = nil
+        guideInputs.showClipping = false
+        return graded(recipe, guide, guideInputs)
     }
 
     /// The photo as the tone curves see it, in the frame it's shown in (cropped and

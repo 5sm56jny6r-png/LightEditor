@@ -126,6 +126,11 @@ extension ParamKey {
     public static let vignetteMidpoint = ParamKey("effects.vignette.midpoint")
     public static let grainAmount = ParamKey("effects.grain.amount")
     public static let grainSize = ParamKey("effects.grain.size")
+    public static let bloomAmount = ParamKey("effects.bloom.amount")
+    public static let bloomSize = ParamKey("effects.bloom.size")
+    public static let bloomThreshold = ParamKey("effects.bloom.threshold")
+    public static let halationAmount = ParamKey("effects.halation.amount")
+    public static let halationSize = ParamKey("effects.halation.size")
 
     // Detail (RAW decode stage)
     public static let noiseReduction = ParamKey("detail.noiseReduction")

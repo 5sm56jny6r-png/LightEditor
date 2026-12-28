@@ -158,6 +158,11 @@ public enum ParamCatalog {
 
             ParamSpec(key: .lut, label: "Film LUT", kind: .lut, group: .filmLUT, stage: .grade),
 
+            scalar(.bloomAmount, "Bloom", .effects, range: 0...100),
+            scalar(.bloomSize, "Bloom size", .effects, range: 0...100, defaultValue: 50),
+            scalar(.bloomThreshold, "Bloom threshold", .effects, range: 0...100, defaultValue: 75),
+            scalar(.halationAmount, "Halation", .effects, range: 0...100),
+            scalar(.halationSize, "Halation size", .effects, range: 0...100, defaultValue: 50),
             scalar(.vignetteAmount, "Vignette", .effects),
             scalar(.vignetteMidpoint, "Midpoint", .effects, range: 0...100, defaultValue: 50),
             scalar(.grainAmount, "Grain", .effects, range: 0...100),
