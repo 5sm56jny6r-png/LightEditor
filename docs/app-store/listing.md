@@ -372,9 +372,9 @@ Shared by iOS and the Mac.
 • Masks and Retouch show your photo as cropped, straightening and perspective included.
 • Masks stay on the same part of the photo when you change or remove the crop.
 • A new gradient mask starts in the middle of the crop, and handles out of view wait at its edge.
-• Detail sliders no longer decode every value they pass, so the photo catches up sooner.
-• If a Detail change can't be shown, the photo stays open with a note and you keep editing, instead of the photo closing.
-• Folders: changes from iCloud Drive or other apps are gathered into one reload, instead of reloading the grid for every file.
+• The photo catches up with the Detail sliders sooner.
+• If a Detail change can't be shown, the photo stays open with a note instead of closing.
+• Folders: changes from iCloud Drive or other apps reload the grid once, not for every file.
 • Fixed: an edit that couldn't be saved still looked saved. Now it tries again.
 • Fixed: pasted AI masks and Remove spots could stay unanalyzed.
 • Fixed: a tall crop of a wide photo saved smaller than the size limit you chose.
@@ -387,8 +387,8 @@ Shared by iOS and the Mac.
 • Fixed: in a folder, a failed save now says what went wrong, such as a full disk.
 • Fixed: in an iCloud folder, an older version of the app could overwrite a newer edit.
 • Fixed: folder thumbnails could show unedited if the app quit while loading them.
-• Fixed: a RAW and its JPEG copied into a folder together could get different numbers, pairing the new RAW with an older JPEG.
-• Fixed: when editing another device's library, a cancelled request could still run later.
+• Fixed: a RAW and its JPEG copied into a folder together could be numbered differently.
+• Fixed: editing another device's library, a cancelled request could still run.
 ```
 
 ## What's New (1.0.15)
@@ -408,4 +408,12 @@ Shared by iOS and the Mac.
 ```
 • Move, resize, stretch and turn Brush, Subject, Sky, People, Background and Object masks. Choose Move next to Paint and Erase, or turn on "Move and resize", then drag the box on the photo. "Reset position and size" puts it back.
 • Tone curve: drag anywhere on the line to add a point and move it in one go. Tapping the line still adds one too.
+```
+
+## What's New (1.0.17)
+
+Shared by iOS and the Mac.
+
+```
+• The built-in camera looks and film simulations are redone, and now sit much closer to the colors the cameras themselves produce. Photos you've already edited keep their look.
 ```
