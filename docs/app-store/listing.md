@@ -417,3 +417,12 @@ Shared by iOS and the Mac.
 ```
 • The built-in camera looks and film simulations are redone, and now sit much closer to the colors the cameras themselves produce. Photos you've already edited keep their look.
 ```
+
+## What's New (1.0.18)
+
+Shared by iOS and the Mac.
+
+```
+• Bloom and Halation, in Effects. Bloom gives bright lights a soft glow in their own color, like a diffusion filter, and Threshold sets how bright a light must be to glow. Halation adds the red-orange halo film gets around lamps, neon and bright windows. Each has Amount and Size.
+• Film simulations sit closer to the real thing on photos from other makers' cameras: each uses a version fitted to the camera that took the photo.
+```
