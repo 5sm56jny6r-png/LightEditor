@@ -114,10 +114,18 @@ func makeCube(size: Int, title: String = "Test", transform: (Float, Float, Float
     }
 
     @Test func reportsUnmappedSettings() throws {
-        let xmp = #"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Exposure2012="+0.50" crs:LensProfileEnable="0" crs:GrainFrequency="40" crs:Defringe="1"/></rdf:RDF></x:xmpmeta>"#
+        let xmp = #"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Exposure2012="+0.50" crs:LensProfileEnable="0" crs:GrainSeed="7" crs:Defringe="1"/></rdf:RDF></x:xmpmeta>"#
         let result = try XMPImporter.importPreset(from: Data(xmp.utf8), fallbackName: "x")
-        #expect(result.unmapped == ["Defringe", "GrainFrequency"])
+        #expect(result.unmapped == ["Defringe", "GrainSeed"])
         #expect(result.preset.params[.lensCorrection] == .scalar(0))
+    }
+
+    /// Lightroom's grain Roughness is stored as GrainFrequency, on the same 0...100 scale.
+    @Test func mapsGrainRoughness() throws {
+        let xmp = #"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:GrainAmount="30" crs:GrainSize="40" crs:GrainFrequency="65"/></rdf:RDF></x:xmpmeta>"#
+        let params = try XMPImporter.importPreset(from: Data(xmp.utf8), fallbackName: "x").preset.params
+        #expect(params[.grainAmount] == .scalar(30))
+        #expect(params[.grainRoughness] == .scalar(65))
     }
 
     @Test func mapsManualLensCorrections() throws {

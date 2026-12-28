@@ -24,6 +24,11 @@ struct GlowProfileTests {
         ("halation, widest", [(.halationAmount, 50), (.halationSize, 100)]),
         ("both", [(.bloomAmount, 50), (.halationAmount, 50)]),
         ("both, widest", [(.bloomAmount, 50), (.bloomSize, 100), (.bloomThreshold, 40), (.halationAmount, 50), (.halationSize, 100)]),
+        ("softness", [(.softness, 40)]),
+        ("softness, most", [(.softness, 100)]),
+        ("grain", [(.grainAmount, 30)]),
+        ("grain, rough and color", [(.grainAmount, 30), (.grainRoughness, 50), (.grainColor, 30)]),
+        ("film stock", [(.softness, 45), (.grainAmount, 26), (.grainRoughness, 50), (.grainColor, 25), (.halationAmount, 15)]),
     ]
 
     /// A typical edit, so the glow is measured on top of a real grade.
@@ -131,7 +136,7 @@ struct GlowProfileTests {
         // The whole frame as the exporter writes it: one HEIC render, which Core Image
         // splits into tiles of its own. Wall time only; the HEIC encode is the same in each.
         var none: Double?
-        for variant in Self.variants where ["no glow", "both", "both, widest"].contains(variant.name) {
+        for variant in Self.variants where ["no glow", "both", "both, widest", "softness, most", "film stock"].contains(variant.name) {
             var times = [Double]()
             for _ in 0..<3 {
                 let image = GradeGraph.apply(Self.recipe(variant.params), to: base, inputs: inputs)

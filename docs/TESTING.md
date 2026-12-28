@@ -72,6 +72,7 @@ Tests that need something big are skipped unless it's there:
 
 - `GLOW_CHECK=<folder>` makes `GlowCheckTests` write bloom and halation pictures to look at: a synthetic night scene (lamps of several sizes, a lit window, neon, a gray wall that isn't a light) and, with RAW fixtures, each RAW, in several settings. `GlowTests` checks the behavior itself.
 - `GLOW_PROFILE=1` makes `GlowProfileTests` print what bloom and halation cost: the GPU time, passes and pixels of preview frames, a full-size tile and a 61 MP export, with and without them. Add `EDITORCORE_RAW_FIXTURES` to grade a real ARW, and `GLOW_PROFILE_ONLY=<variant>` with `CI_PRINT_TREE=4` to see one variant's passes.
+- `FILM_CHECK=<folder>` makes `FilmCheckTests` render every film-stock preset on each RAW in `EDITORCORE_RAW_FIXTURES`, whole and as a 100 % crop, to look at. `FILM_CHECK_ONLY=<name>` picks one RAW, and `FILM_CHECK_SWEEP="<name>=<key>:<value>,…;…"` renders those settings instead of the presets. `FilmTextureTests` checks Softness and the grain's Roughness and Color.
 - `LOOK_CALIBRATION` is set by `just calibrate-looks` (see [LOOK-CALIBRATION.md](LOOK-CALIBRATION.md)), which uses `LookCalibrationTests` to decode and render. `BuiltInLookTests` checks its results on every run: gray ramps stay in order, also at half Amount, blown highlights stay white, and hues don't jump or swap.
 
 ### Recipe format

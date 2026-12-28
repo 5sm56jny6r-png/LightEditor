@@ -19,6 +19,7 @@ public enum Kernels {
         let localContrast: CIColorKernel
         let dehaze: CIColorKernel
         let grain: CIColorKernel
+        let softness: CIColorKernel
         let luminanceMask: CIColorKernel
         let colorMask: CIColorKernel
         let depthMask: CIColorKernel
@@ -41,6 +42,7 @@ public enum Kernels {
             localContrast: compile("localContrastKernel", localContrastSource),
             dehaze: compile("dehazeKernel", dehazeSource),
             grain: compile("grainKernel", grainSource),
+            softness: compile("softnessKernel", softnessSource),
             luminanceMask: compile("luminanceMaskKernel", luminanceMaskSource),
             colorMask: compile("colorMaskKernel", colorMaskSource),
             depthMask: compile("depthMaskKernel", depthMaskSource),
@@ -300,19 +302,58 @@ public enum Kernels {
     """#
 
     // ---- Film grain -----------------------------------------------------------
-    // noise is a monochrome noise field around 0.5. Grain is strongest in the
-    // midtones, like film. amount 0...1.
+    // fine and coarse are noise fields around 0.5, coarse 2.5 times the size of fine;
+    // in each, g is the grain every color shares and r, a and b each color's own (one
+    // per dye layer). Grain is strongest in the midtones, like film.
+    // settings = (amount, roughness, color), each 0...1. Roughness mixes in the coarse
+    // field, so the grain clumps; color mixes in each layer's own grain, most in the
+    // shadows. At 0 and 0 this is the monochrome grain of every version before 1.0.19.
     static let grainSource = #"""
-    extern "C" [[stitchable]] float4 grainKernel(coreimage::sample_t s, coreimage::sample_t noise, float amount) {
+    extern "C" [[stitchable]] float4 grainKernel(coreimage::sample_t s, coreimage::sample_t fine, coreimage::sample_t coarse, float3 settings) {
         // Clear stays clear: Core Image can run this outside the photo (see PreviewRenderer.frame).
         if (s.a <= 0.0) { return s; }
+        float amount = settings.x, rough = settings.y, color = settings.z;
         float y = max(dot(s.rgb, kLuma), 0.0);
         float v = clamp(pow(y, 1.0 / 2.2), 0.0, 1.0);
         float weight = 0.35 + 2.6 * v * (1.0 - v);
-        float n = (noise.g - 0.5) * amount * 0.45 * weight;
-        float v2 = max(pow(y, 1.0 / 2.2) + n, 0.0);
-        if (y < 1e-6) { return float4(float3(max(n, 0.0) * 0.1), s.a); }
+        // Color grain shows most in the shadows of a scan, where the negative is thinnest.
+        // Mixing two independent fields keeps the grain as strong: divide by the spread of the mix.
+        float t = color * (1.0 - 0.6 * v);
+        float3 n = mix(float3(fine.g), float3(fine.r, fine.a, fine.b), t) - 0.5;
+        if (t > 0.0) { n /= length(float2(1.0 - t, t)); }
+        if (rough > 0.0) {
+            // Clumps: some grain twice and a half the size.
+            float3 c = mix(float3(coarse.g), float3(coarse.r, coarse.a, coarse.b), t) - 0.5;
+            if (t > 0.0) { c /= length(float2(1.0 - t, t)); }
+            float k = 0.45 * rough;
+            n = (n + k * c) / sqrt(1.0 + k * k);
+            // Crisp grains: a steeper, clipped field has sharp-edged specks instead of soft
+            // blobs. Dividing by the steepness keeps the grain about as strong.
+            float steep = 1.0 + 2.2 * rough;
+            n = clamp(n * steep, -0.3, 0.3) / mix(1.0, steep, 0.5);
+        }
+        n *= amount * 0.45 * weight;
+        float3 v2 = max(pow(y, 1.0 / 2.2) + n, 0.0);
+        if (y < 1e-6) { return float4(max(n, 0.0) * 0.1, s.a); }
         return float4(s.rgb * (pow(v2, 2.2) / y), s.a);
+    }
+    """#
+
+    // ---- Softness -------------------------------------------------------------
+    // Film's fine detail is softer than a digital sensor's, and its colors bleed a
+    // little into each other: each dye layer blurs the light it records, the bottom one
+    // most. fine is the photo blurred a little, wide blurred more; both are averages of
+    // the photo alone, so they divide by their alpha at its edges. The brightness comes
+    // from fine and the color (its ratio to brightness) from wide.
+    static let softnessSource = #"""
+    extern "C" [[stitchable]] float4 softnessKernel(coreimage::sample_t s, coreimage::sample_t fine, coreimage::sample_t wide) {
+        if (s.a <= 0.0) { return s; }
+        float3 f = fine.rgb / max(fine.a, 1e-4);
+        float3 w = wide.rgb / max(wide.a, 1e-4);
+        float yf = dot(f, kLuma), yw = dot(w, kLuma);
+        // Too dark (or out of gamut) to have a color of its own: blur it plainly.
+        if (yf < 1e-5 || yw < 1e-5) { return float4(f, s.a); }
+        return float4(w * (yf / yw), s.a);
     }
     """#
 

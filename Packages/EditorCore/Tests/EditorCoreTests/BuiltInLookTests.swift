@@ -4,21 +4,23 @@ import Testing
 @testable import EditorCore
 
 /// The built-in camera looks are fitted numbers (`scripts/looks/calibrate.py`), so these
-/// check what a fit can get wrong between and beyond the colors it saw.
+/// check what a fit can get wrong between and beyond the colors it saw. The film stocks
+/// are set by hand, and are held to the same.
 @Suite struct BuiltInLookTests {
-    static let looks = SonyLooks.presets + FilmSimulations.presets + FilmSimulations.onSony
+    static let looks = SonyLooks.presets + FilmSimulations.presets + FilmSimulations.onSony + FilmStocks.presets
 
     /// One row of pixels through a preset, clipped to 0...1 like the screen and saved files.
     private func render(_ pixels: [SIMD4<Float>], _ preset: Preset, amount: Double = 1) -> [SIMD4<Float>] {
         let recipe = Recipe().applying(preset, amount: amount, defaults: .generic, stamp: testClock.now())
-        var recipeWithoutGrain = recipe
-        recipeWithoutGrain.set(.grainAmount, nil, at: testClock.now())
+        // Grain, softness and glow work on a picture, not on a row of loose colors.
+        var colorsOnly = recipe
+        for key in [ParamKey.grainAmount, .softness, .halationAmount, .bloomAmount] { colorsOnly.set(key, nil, at: testClock.now()) }
         let bounds = CGRect(x: 0, y: 0, width: pixels.count, height: 1), rowBytes = pixels.count * 16
         let image = CIImage(bitmapData: pixels.withUnsafeBufferPointer { Data(buffer: $0) }, bytesPerRow: rowBytes,
                             size: bounds.size, format: .RGBAf, colorSpace: nil)
         var out = pixels
         out.withUnsafeMutableBytes {
-            RenderContext.shared.render(GradeGraph.apply(recipeWithoutGrain, to: image, inputs: GradeInputs(defaults: .generic)),
+            RenderContext.shared.render(GradeGraph.apply(colorsOnly, to: image, inputs: GradeInputs(defaults: .generic)),
                                         toBitmap: $0.baseAddress!, rowBytes: rowBytes, bounds: bounds, format: .RGBAf, colorSpace: nil)
         }
         return out.map { $0.clamped(lowerBound: .zero, upperBound: .one) }

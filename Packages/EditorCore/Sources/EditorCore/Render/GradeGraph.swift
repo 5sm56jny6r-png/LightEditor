@@ -117,6 +117,7 @@ public struct GradeInputs: Sendable {
 public enum GradeGraph {
     public static func apply(_ recipe: Recipe, to base: CIImage, inputs: GradeInputs) -> CIImage {
         var image = graded(recipe, base, inputs)
+        image = softness(image, recipe)
         // Not while an HSL band is shown, which turns the rest of the photo gray.
         if inputs.hslSelection == nil, Glow.isActive(recipe) {
             image = Glow.apply(recipe, to: image, source: glowSource(recipe, image: image, inputs: inputs))
@@ -466,22 +467,48 @@ public enum GradeGraph {
         return image
     }
 
-    /// Monochrome film grain. Grain size is relative to the output frame, so a
-    /// preview and a full-size export look alike.
+    /// Film grain. Grain size is relative to the output frame, so a preview and a
+    /// full-size export look alike. Roughness mixes in grain 2.5 times as big, and Color
+    /// gives each color grain of its own (see `Kernels.grainSource`).
     static func grain(_ image: CIImage, _ recipe: Recipe) -> CIImage {
         guard let amount = recipe.scalar(.grainAmount), amount > 0 else { return image }
         let extent = image.extent
         let longEdge = max(extent.width, extent.height)
         let size = (recipe.scalar(.grainSize) ?? 25) / 100
         let scale = max(longEdge * (0.0003 + 0.0012 * size), 0.5)
+        let roughness = (recipe.scalar(.grainRoughness) ?? 0) / 100
+        let color = (recipe.scalar(.grainColor) ?? 0) / 100
         guard let random = CIFilter(name: "CIRandomGenerator")?.outputImage else { return image }
-        let noise = random
-            .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-            .applyingGaussianBlur(sigma: scale * 0.4)
-            .transformed(by: CGAffineTransform(translationX: extent.minX, y: extent.minY))
-            .cropped(to: extent)
-        return Kernels.compiled.grain.apply(extent: extent, arguments: [image, noise, amount / 100]) ?? image
+        func noise(_ scale: CGFloat, offset: CGFloat) -> CIImage {
+            random
+                .transformed(by: CGAffineTransform(translationX: offset, y: offset))
+                .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+                .applyingGaussianBlur(sigma: scale * 0.4)
+                .transformed(by: CGAffineTransform(translationX: extent.minX, y: extent.minY))
+                .cropped(to: extent)
+        }
+        // The same field as before Roughness and Color existed, so old edits look the same.
+        let fine = noise(scale, offset: 0)
+        let coarse = roughness > 0 ? noise(scale * 2.5, offset: 4099) : fine
+        let settings = CIVector(x: amount / 100, y: roughness, z: color)
+        return Kernels.compiled.grain.apply(extent: extent, arguments: [image, fine, coarse, settings]) ?? image
     }
+
+    /// Film's softer detail and gently bleeding colors (see `Kernels.softnessSource`).
+    /// Amount widens both blurs, relative to the frame, so a preview and a full-size
+    /// export match.
+    static func softness(_ image: CIImage, _ recipe: Recipe) -> CIImage {
+        guard let amount = recipe.scalar(.softness), amount > 0 else { return image }
+        let extent = image.extent
+        let reach = max(extent.width, extent.height) * amount / 100
+        let fine = image.applyingGaussianBlur(sigma: reach * fineSoftness).cropped(to: extent)
+        let wide = image.applyingGaussianBlur(sigma: reach * wideSoftness).cropped(to: extent)
+        return Kernels.compiled.softness.apply(extent: extent, arguments: [image, fine, wide]) ?? image
+    }
+
+    /// The blurs behind Softness at 100, as fractions of the long edge: about the
+    /// resolution of a lab scan of 35 mm film, and the bleed of its dye layers.
+    static let fineSoftness = 0.0006, wideSoftness = 0.0025
 
     public static func applyGeometry(_ geometry: CropGeometry, to image: CIImage) -> CIImage {
         let extent = image.extent
