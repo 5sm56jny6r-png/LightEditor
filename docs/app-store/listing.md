@@ -369,26 +369,13 @@ Shared by iOS and the Mac, so touch-only items say so.
 Shared by iOS and the Mac.
 
 ```
-• Masks and Retouch show your photo as cropped, straightening and perspective included.
-• Masks stay on the same part of the photo when you change or remove the crop.
-• A new gradient mask starts in the middle of the crop, and handles out of view wait at its edge.
-• The photo catches up with the Detail sliders sooner.
-• If a Detail change can't be shown, the photo stays open with a note instead of closing.
+• Masks and Retouch show your photo as cropped, straightening and perspective included, and masks stay put when you change or remove the crop. A new gradient mask starts in the middle of the crop.
+• The photo catches up with the Detail sliders sooner, and a Detail change that can't be shown leaves the photo open with a note.
 • Folders: changes from iCloud Drive or other apps reload the grid once, not for every file.
-• Fixed: an edit that couldn't be saved still looked saved. Now it tries again.
-• Fixed: pasted AI masks and Remove spots could stay unanalyzed.
-• Fixed: a tall crop of a wide photo saved smaller than the size limit you chose.
-• Fixed: reverting a photo while its edit was still saving could bring the edit back.
-• Fixed: a bulk edit that failed or was cancelled could leave its thumbnails spinning.
-• Fixed: zoomed in, "Loading detail" could stay up forever.
-• Fixed: sharing or saving the same photo twice at once could hand over the wrong image.
-• Fixed: a preset's Amount also scaled the size and quality it saves to your library with.
-• Fixed: changes kept in case the app quits could be lost, or linger after saving.
-• Fixed: in a folder, a failed save now says what went wrong, such as a full disk.
-• Fixed: in an iCloud folder, an older version of the app could overwrite a newer edit.
-• Fixed: folder thumbnails could show unedited if the app quit while loading them.
-• Fixed: a RAW and its JPEG copied into a folder together could be numbered differently.
-• Fixed: editing another device's library, a cancelled request could still run.
+• Fixed: an edit that couldn't be saved looked saved (now it tries again), reverting while it saved could bring it back, and changes kept in case the app quits could be lost or linger.
+• Fixed: in folders, a failed save now says why (such as a full disk), an older app version in iCloud could overwrite a newer edit, thumbnails could show unedited, and a RAW and its JPEG could be numbered differently.
+• Fixed: pasted AI masks and Remove spots could stay unanalyzed, a stopped bulk edit could leave thumbnails spinning, and "Loading detail" could stay up.
+• Fixed: a tall crop of a wide photo saved too small, a preset's Amount scaled the saved size and quality, sharing a photo twice at once could hand over the wrong image, and a cancelled request to another device's library could still run.
 ```
 
 ## What's New (1.0.15)
