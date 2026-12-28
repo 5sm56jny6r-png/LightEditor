@@ -236,6 +236,34 @@ final class FeatureTourTests: XCTestCase {
         }
     }
 
+    /// The built-in camera looks on one photo: Sony's ten, then a few film simulations.
+    func testCameraLooks() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        app = UITestConfig.makeApp()
+        app.launchArguments = [
+            "-FixtureLibrary", library.path, "-ResetState", "YES", "-ApplePersistenceIgnoreState", "YES",
+            "-OpenAsset", "DSC04921.ARW", "-EditorTab", "presets",
+        ]
+        app.launch()
+        XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
+        pause(2)
+        shot("original")
+        for look in ["Classic Chrome", "Classic Neg.", "Nostalgic Neg.", "Eterna", "Sepia", "ST", "PT", "NT", "VV", "VV2", "FL", "IN", "SH", "BW", "SE"] {
+            let tile = element("preset.\(look)")
+            // A row at a time, holding at the end so the panel doesn't coast past it.
+            for _ in 0..<12 where !(tile.exists && tile.isHittable) {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.68)),
+                           withVelocity: .default, thenHoldForDuration: 0.15)
+            }
+            guard tile.exists, tile.isHittable else { XCTFail("no \(look) tile"); continue }
+            tile.tap()
+            pause(1.2)
+            shot("look-\(look)")
+        }
+    }
+
     /// Four-corner perspective: drag the corners onto the window frame, apply, and
     /// the photo is redrawn as if shot straight on.
     func testFourCornerPerspective() throws {

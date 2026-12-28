@@ -65,6 +65,11 @@ record-perf:
 test-sanitizers *flags:
     scripts/test-sanitizers.sh "$@"
 
+# Fit the built-in Sony or Fujifilm looks to the cameras' own rendering: `just calibrate-looks sony`. See docs/LOOK-CALIBRATION.md.
+[group('test')]
+calibrate-looks camera step="all":
+    scripts/calibrate-looks.sh {{ camera }} {{ step }}
+
 # The Mac app's UI tests: editing, every tab's audit, interruptions and performance (takes over the mouse).
 [group('test')]
 test-mac-ui *flags:

@@ -66,13 +66,24 @@ import Testing
         settings.amberBlue = 1.5
         let fl = try #require(SonyLooks.preset(code: "FL"))
         let preset = try #require(SonyLooks.cameraPreset(for: settings))
-        // FL's contrast 23, +2 steps × 5, −3 fade × 2.
-        #expect(preset.params[.contrast] == .scalar(23 + 10 - 6))
-        #expect(preset.params[.blacks] == .scalar(-1 + 9))
+        let contrast = try #require(fl.params[.contrast]?.scalarValue), blacks = fl.params[.blacks]?.scalarValue ?? 0
+        // +2 steps × 5, −3 fade × 2.
+        #expect(preset.params[.contrast] == .scalar(contrast + 10 - 6))
+        #expect(preset.params[.blacks] == .scalar(blacks + 9))
         #expect(preset.params[.toneCurve] == fl.params[.toneCurve])
         #expect(preset.params[.temperature] == nil, "the shift is already in the as-shot white balance")
         #expect(preset.name == "FL · Contrast +2 · Fade 3 · WB A+1.5")
         #expect(preset.id == SonyLooks.cameraPreset(for: settings)?.id, "stable, so the editor can match it")
+    }
+
+    /// The camera starts IN at Fade 3 and SH at Fade 6, which their presets already have.
+    @Test(arguments: [("IN", 3), ("SH", 6), ("ST", 0)]) func startingFadeIsNotAnAdjustment(look: String, fade: Int) throws {
+        var settings = SonyLooks.CameraSettings(look: look)
+        settings.fade = fade
+        let preset = try #require(SonyLooks.preset(code: look))
+        #expect(SonyLooks.cameraPreset(for: settings)?.params == preset.params)
+        settings.fade = fade + 1
+        #expect(SonyLooks.cameraPreset(for: settings)?.params[.blacks]?.scalarValue == (preset.params[.blacks]?.scalarValue ?? 0) + 3)
     }
 
     private func flCamera() -> SonyLooks.CameraSettings {
@@ -86,7 +97,7 @@ import Testing
     @Test func cameraLookKeysAreInDefaultPasteGroups() throws {
         let preset = try #require(SonyLooks.cameraPreset(for: flCamera()))
         let groups = Set(try preset.params.keys.map { key in try #require(ParamCatalog.all.first { $0.key == key }?.group) })
-        #expect(groups == [.light, .color, .grade])
+        #expect(groups.isSuperset(of: [.light, .color]))
         #expect(groups.isSubset(of: PasteGroup.defaultSelection), "Copy edits → Paste carries the whole look by default")
     }
 
@@ -121,7 +132,7 @@ import Testing
         let flResult = change.apply(to: base, info: fl, stamp: testClock.now())
         let vividResult = change.apply(to: base, info: vivid, stamp: testClock.now())
         #expect(flResult.scalar(.contrast) == SonyLooks.cameraPreset(for: flCamera())?.params[.contrast].flatMap { if case .scalar(let v) = $0 { v } else { nil } })
-        #expect(vividResult.scalar(.saturation) == 24, "VV's own saturation")
+        #expect(vividResult.scalar(.saturation) == SonyLooks.preset(code: "VV")?.params[.saturation]?.scalarValue, "VV's own saturation")
         #expect(flResult.scalar(.temperature) == 5200, "white balance isn't part of the look")
         #expect(change.apply(to: base, info: plain, stamp: testClock.now()) == base, "no camera look: unchanged")
         #expect(change.apply(to: base, info: fuji, stamp: testClock.now()).scalar(.saturation) == FilmSimulations.preset(named: "Classic Chrome")?.params[.saturation].flatMap { if case .scalar(let v) = $0 { v } else { nil } })

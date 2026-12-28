@@ -75,6 +75,7 @@ just run-mac-fixtures       # the Mac app against Fixtures/, never the real Phot
 just sim-import [folder] [device]   # import RAWs into a simulator's Photos library
 just sims                   # the machine-wide test simulator pool; `just sim-clean` deletes its idle ones
 just link-models            # in a git worktree: symlink Models/ from the main checkout
+just calibrate-looks sony   # refit the built-in camera looks to the cameras (or fujifilm; docs/LOOK-CALIBRATION.md)
 just freeze-edits v<version>  # after tagging a release: freeze its stored edits for StoredEditsTests
 ```
 
