@@ -1447,13 +1447,12 @@ final class EditorModel: Identifiable {
 
     func apply(_ preset: Preset?) {
         let base = presetBase ?? recipe
-        guard let preset else {
+        guard let preset = preset.map(fitted) else {
             recipe = base
             clearPresetPreview()
             pushHistory(label: "Original")
             return
         }
-        let preset = fitted(preset)
         presetBase = base
         activePreset = preset
         presetAmount = 1
