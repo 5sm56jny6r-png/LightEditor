@@ -29,8 +29,8 @@ Both run in linear light on the graded photo (`GradeGraph`), after the film LUT 
 
 1. **Highlight expansion.** A photo stores a lamp and a white wall as the same white. Before anything glows, each pixel's brightness `v` (0.2 × luminance + 0.8 × its brightest channel, so a saturated neon clipped in one channel counts as bright) is expanded: unchanged up to 0.5, then exponential, `0.5 + 0.12 (e^((v − 0.5)/0.12) − 1)`, reaching about 16× the knee at white and growing by its own value past white. The color is scaled by the ratio, so its hue is kept. After the glow is added, the result is compressed by the exact inverse (a log shoulder). A pixel the glow doesn't reach comes back unchanged (`GlowTests.flatAreasAreUnchanged`), a clipped lamp that gives light away stays white, and glow landing on something bright rolls off instead of clipping.
 2. **Bloom.** The light above the threshold (a soft knee in expanded units; Threshold 0 lets all light scatter, like a diffusion filter; 100 only near-white) is spread by five Gaussians whose widths halve from the widest (Size: 1.2 to 9.6% of the frame's long edge), weighted σ^(2−α) with α = 2.3, a bright core and a long tail. It's energy-conserving: each pixel loses `k × its own scattering light` and gains `k × the spread`, with k up to 0.4 at Amount 100, so a flat area is unchanged and the photo's total light holds.
-3. **Halation.** The light above a fixed threshold (0.6), red-weighted (0.6 R + 0.35 G + 0.05 B: what reaches the base), is spread with an exponential fall-off `e^(−r/r0)` (Size: r0 = 0.15 to 2.4% of the frame) for red, and one half as wide for green at 0.3 of red's strength, so the halo is orange beside the light and red further out. Each fall-off is four Gaussians at 0.3, 0.7, 1.5 and 3.2 × r0, with weights fitted by non-negative least squares on the halo's energy (5% error for red). It's added only where the halo is brighter than the halating light at that pixel (`max(halo − own, 0)`), so it lands around bright things, never on them: a bright sky keeps its color, and dark window bars between bright panes fill with red, as on film.
-4. **Speed.** The source passes run once on the photo (in the preview, the 2560 px decode or a proxy), then a halving pyramid of it, each level the average of four pixels of the one before. Each blur runs on the smallest level where it still spans 3 pixels, with the box filters' own blur taken out of its σ, then is enlarged back. Each level renders on its own: left alone, Core Image folds the halvings into one scale that samples 4 of every 64 pixels, and a one-pixel light kept 0 to 100% of its light depending on where it fell (`GlowTests.pyramidKeepsASmallLightsLight`). Zoomed-in tiles and full-size exports take the source from the presence guide (the 2560 px decode) graded the same way, so the glow matches the preview and a 61 MP export never blurs at full size. A 2560 px frame with a heavy edit and both effects at their widest renders in about 5 ms on an M4 Pro, the same as without them (`PerformanceBudgetTests.glowFrame`).
+3. **Halation.** The light above a fixed threshold (0.6), red-weighted (0.6 R + 0.35 G + 0.05 B: what reaches the base), is spread with an exponential fall-off `e^(−r/r0)` (Size: r0 = 0.15 to 2.4% of the frame) for red, and one half as wide for green at 0.3 of red's strength, so the halo is orange beside the light and red further out. Each fall-off is a weighted sum of four of the chain's blurs, around the one whose width is r0, with weights fitted by non-negative least squares on the halo's light at each radius (within 2% of the exponential out to 4 r0); green uses the same weights one level finer, since the levels double in width. It's added only where the halo is brighter than the halating light at that pixel (`max(halo − own, 0)`), so it lands around bright things, never on them: a bright sky keeps its color, and dark window bars between bright panes fill with red, as on film.
+4. **Speed.** Both glows start from one pass that thresholds the photo's light pixel by pixel and averages it to half size. Each glow is then a pyramid of small GPU passes, averaged down and brought back up, sized so the glow's widths land right on its levels. Zoomed-in tiles and full-size exports take the light from the presence guide (the 2560 px decode) graded the same way, so the glow matches the preview and a 61 MP export never blurs at full size. With both on, a 2560 px preview frame takes about 1 ms more GPU time on an M4 Pro. "Making it cheap" below has the details.
 
 ## Choices and limits
 
@@ -39,3 +39,50 @@ Both run in linear light on the graded photo (`GradeGraph`), after the film LUT 
 - **Small lights glow less than big ones**, because a point holds little light. Real lamps are many stops brighter than the 16× the expansion gives white, so a far-away street light halates less here than on CineStill.
 - **The glow comes from the photo at up to 2560 px.** A light a pixel or two across at full size is averaged into its surroundings there (its light is kept, not its brightness), so it glows less than a larger one.
 - **Not in Lightroom XMP**: Lightroom has neither, so imported presets never set them.
+
+## Making it cheap
+
+After the first version the request was to measure what the two effects cost and make them cheap on the GPU. The first version blurred with `CIGaussianBlur` on a halving pyramid; the second (shipped) is a chain of custom Metal kernels.
+
+**Measuring.** `GlowProfileTests` (opt-in: `GLOW_PROFILE=1 EDITORCORE_RAW_FIXTURES=$PWD/Fixtures scripts/test-fast.sh --filter GlowProfile`) grades a real ARW with a typical edit and renders the editor's frames with and without the glow, reading each frame's GPU time from its Metal command buffer. Core Image's `kernelExecutionTime` adds up kernels that overlap: it put one frame at 75 ms of GPU time that the GPU finished in 6 ms. `GLOW_PROFILE_ONLY=both CI_PRINT_TREE=4` prints that variant's passes. Replacing one kernel at a time with a single tap showed what each part costs.
+
+GPU time the glow adds to a frame, M4 Pro, median of 15. Old is the `CIGaussianBlur` pyramid, new the chain:
+
+| Frame | Old | New |
+| --- | --- | --- |
+| Preview 2560 px, bloom 50 | +1.78 ms (16 passes, 22 MP) | +0.63 ms (12 passes, 6.6 MP) |
+| Preview, halation 50 | +1.74 ms | +0.75 ms |
+| Preview, both 50 | +3.72 ms (29 passes, 40 MP) | +0.99 ms (20 passes, 8.7 MP) |
+| Preview, both at their widest | +0.69 ms | +0.99 ms |
+| Preview, both at their smallest | | +0.7 ms |
+| Full-size tile 1024 px, both 50 | +1.02 ms | +0.91 ms |
+| Full-size tile, both at their widest | +3.18 ms | +3.18 ms |
+| 61 MP HEIC export, both 50 (wall time) | +46 ms | +18 ms |
+
+The frame without the glow takes 4.0–4.4 ms. The old pyramid was cheap at its widest only because it blurred those sizes on a few tiny levels, which is also where its shape went wrong.
+
+**What costs what.** On the M4 Pro every pass costs about 30 µs, however small it is, so most of what's left is the 20 passes. Before the light pass (step 1 below), each glow's first level read the photo itself, up to 64 pixels for each of its own and each thresholded on its way in: that was half the glow's time. The Gaussians on the way up and the final mix cost almost nothing.
+
+**The chain** (`Glow.Light`, `Glow.Chain`; the structure follows Jimenez's bloom in [*Next Generation Post Processing in Call of Duty: Advanced Warfare*](https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/), SIGGRAPH 2014):
+
+1. **Light**, one pass shared by both glows: each source pixel is expanded and thresholded on its own (averaged first, a small light would fall below the threshold), and each 2 × 2 is averaged. Bloom's light goes in red, green and blue, halation's in alpha. The photo is read once. The 2 × 2 average blurs by about half a pixel (σ 0.58), under a fifth of the finest blur the glows make from it. Photos under 1600 px keep a full-size light.
+2. **First level**, per glow: each pixel averages the light under a tent `step` light pixels wide each side, each light pixel weighted by the tent's area over it. The weights a light pixel gives add up to the same wherever it falls, so a light keeps all its energy (`GlowTests.chainKeepsASmallLightsLight`). Two light pixels each way come in one linear sample, placed between them by their weights, so a first-level pixel takes 4 to 9 samples.
+3. **Halvings**: each level averages the one below with weights 1 3 3 1 each way, in four linear samples.
+4. **Back up**, from the coarsest level: each level stretches the coarser one (linear) and adds its own light blurred by a Gaussian 1.5 of its pixels wide (9 × 9 pixels in 25 linear samples). Without that Gaussian, a small light's glow came out square or changed with where it fell. Each level stores the weighted average of the light so far rather than the sum, so a flat field comes back exactly despite the half-float levels. The chain stops at the finest level with any weight, and the final mix stretches it over the frame.
+5. **Aligned sizes**: a level's light ends up blurred by `Chain.levelSigma`, which doubles from level to level (1.6, 3.3, 6.6 … first-level pixels). These come from a numerical model of the chain: each level's point spread, its second moment averaged over where a light falls and over steps of 2 to 4. The first step (2 to 4.5 source pixels) is chosen so the glow's own widths land right on a level: bloom's widest blur, or halation's r0. As Size moves, the levels slide with it and the glow keeps its shape.
+6. **Halation's fit**: red is four levels (r0's level, two finer, one coarser), green the same weights one level finer. A fifth, coarser level held 2.6% of the light and cost two passes; without it the fit is 1.9% off the exponential instead of 1.7%, and only the tail past 4 r0 is shorter, where the halo is under 2% of its peak.
+
+**Tried and dropped:**
+
+- A fixed first step, with in-between widths blended from the two nearest levels: 18 to 43% off the asked-for shape between levels, so the glow changed shape as Size moved.
+- Plain linear upsampling on the way up (Jimenez's tent, without a blur per level): the glow came out square, 39% brighter along the diagonals.
+- A "+"-shaped upsample: round on average, but a one-pixel light's glow changed by 15 to 25% with where it fell.
+- A first level finer than the half-size light (step 1): the smallest sizes cost 1.8 ms instead of 0.7 ms.
+- `clampedToExtent()` on the photo: Core Image copied the whole graded photo to clamp it. The light kernel clamps its own taps instead.
+
+**Limits:**
+
+- **Passes now dominate.** Bloom and halation could share the light's first level and halvings (about 5 fewer passes with both on), but only if halation's widths stopped landing exactly on levels and took fitted weights between them.
+- **Zoomed-in tiles at the widest sizes** spend most of their time grading the presence guide, since a wide glow needs most of it. Every tile grades it again; caching the guide's light for the edit would fix that.
+- **Small glows give up their finest level** from a half-size light: at 2560 px, a halo shorter than about 13 px or a bloom narrower than about 52 px merges its finest blur into the first level, so its tightest core is a little softer.
+- **Past white, a flat area comes back within 0.5%**, not exactly. The glow carries about nine times white's light through half-float levels, which Core Image rounds toward zero.

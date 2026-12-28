@@ -39,14 +39,17 @@ import Testing
 
     /// A flat field has nothing to glow into: bloom gives back what scatters out, and
     /// halation lands only around light. This also checks that the highlight
-    /// expansion and compression are exact inverses, past white too.
+    /// expansion and compression are exact inverses, past white too. Past white the
+    /// glow carries light nine times brighter than white through the chain's half-
+    /// float levels, which Core Image rounds toward zero: within 0.5% there.
     @Test(arguments: [0.02, 0.3, 0.55, 0.8, 1.0, 1.4])
     func flatAreasAreUnchanged(value: Double) {
         let base = solid(value, value * 0.9, value * 0.7, size: 64)
         let output = pixel(render(base, [.bloomAmount: 100, .bloomThreshold: 0, .halationAmount: 100]), x: 32, y: 32)
-        #expect(abs(output.x - Float(value)) < 2e-3 * Float(max(value, 1)))
-        #expect(abs(output.y - Float(value * 0.9)) < 2e-3 * Float(max(value, 1)))
-        #expect(abs(output.z - Float(value * 0.7)) < 2e-3 * Float(max(value, 1)))
+        let tolerance = Float(value > 1 ? 5e-3 * value : 2e-3)
+        #expect(abs(output.x - Float(value)) < tolerance)
+        #expect(abs(output.y - Float(value * 0.9)) < tolerance)
+        #expect(abs(output.z - Float(value * 0.7)) < tolerance)
     }
 
     @Test func halationIsARedOrangeHaloAroundLight() {
@@ -62,9 +65,10 @@ import Testing
 
     @Test func halationReachesFurtherWithSize() {
         let base = Self.lamp()
-        let small = pixel(render(base, [.halationAmount: 60, .halationSize: 20]), x: 250, y: 200).x
-        let large = pixel(render(base, [.halationAmount: 60, .halationSize: 90]), x: 250, y: 200).x
-        #expect(large > small + 0.02)
+        // 20 px out: three fall-off lengths of the large halo, twenty of the small one.
+        let small = pixel(render(base, [.halationAmount: 60, .halationSize: 20]), x: 240, y: 200).x
+        let large = pixel(render(base, [.halationAmount: 60, .halationSize: 90]), x: 240, y: 200).x
+        #expect(large > small + 0.05)
     }
 
     /// A bright area next to a dark one: the halo falls on the dark side, and the
@@ -74,8 +78,8 @@ import Testing
         let output = render(base, [.halationAmount: 100])
         let bright = pixel(output, x: 210, y: 20)
         #expect(abs(bright.x - bright.z) < 0.01, "bright side stays neutral: \(bright)")
-        let dark = pixel(output, x: 190, y: 20)
-        #expect(dark.x > 0.05 && dark.x > dark.z * 2)
+        let dark = pixel(output, x: 195, y: 20)   // two fall-off lengths out
+        #expect(dark.x > 0.1 && dark.x > dark.z * 2, "a red halo on the dark side: \(dark)")
     }
 
     /// A blue light hardly reaches the film's base, so it hardly halates.
@@ -141,16 +145,62 @@ import Testing
         }
     }
 
-    /// The blurs run on halved copies. Each must average all the light of the one
-    /// before, or a small light would glow or not depending on where it fell.
-    @Test(arguments: [(0, 0), (1, 0), (3, 5), (6, 2)])
-    func pyramidKeepsASmallLightsLight(dx: Int, dy: Int) {
-        let dot = solid(64, 64, 64, size: 1).transformed(by: CGAffineTransform(translationX: CGFloat(500 + dx), y: CGFloat(500 + dy)))
-        let base = dot.composited(over: solid(0, 0, 0, size: 1024)).cropped(to: CGRect(x: 0, y: 0, width: 1024, height: 1024))
-        let level = Glow.pyramid(base)[3]
-        #expect(level.extent.width == 128)
-        let light = pixels(level).reduce(Float(0)) { $0 + $1.x } * 64
-        #expect(abs(light - 64) < 0.5, "kept \(light) of 64")
+    /// Every step of a glow's chain keeps all of a light's energy, wherever it falls,
+    /// or a small light would glow or not depending on where it fell. At 2048 the
+    /// light the chain starts from is half the size, at 1024 full size.
+    @Test(arguments: [(0, 0, 1024), (3, 5, 1024), (0, 0, 2048), (1, 0, 2048), (3, 5, 2048), (6, 2, 2048)])
+    func chainKeepsASmallLightsLight(dx: Int, dy: Int, size: Int) {
+        let size = CGFloat(size)
+        let dot = solid(1, 1, 1, size: 1).transformed(by: CGAffineTransform(translationX: size / 2 - 12 + CGFloat(dx), y: size / 2 - 12 + CGFloat(dy)))
+        let base = dot.composited(over: solid(0, 0, 0, size: size)).cropped(to: CGRect(x: 0, y: 0, width: size, height: size))
+        let light = Glow.Light(of: base, bloomThreshold: 0, halationThreshold: Glow.halationThreshold)
+        #expect(light.factor == (size >= Glow.Light.halfSizeFrom ? 2 : 1))
+        let chain = Glow.Chain(width: 40, levelsBelow: 4, levelsAbove: 0, source: CGSize(width: size, height: size), minStep: light.factor)
+        #expect(chain.step != chain.step.rounded(), "a step that isn't a whole number of pixels: \(chain.step)")
+        // Some of the light on every level.
+        var weights = chain.noWeights
+        for level in 1...chain.sizes.count { chain.add(1 / Double(chain.sizes.count), at: level, to: &weights, channels: [0]) }
+        let glow = chain.glow(of: light, halation: false, weights: weights)
+        #expect(glow.light.extent.size == chain.sizes[0] && glow.pixel == chain.step)
+        let kept = pixels(glow.light).reduce(Float(0)) { $0 + $1.x } * Float(glow.pixel * glow.pixel)
+        let expected = Float(0.5 + 0.12 * (exp(0.5 / 0.12) - 1))   // white, expanded
+        #expect(abs(kept / expected - 1) < 0.005, "kept \(kept) of \(expected)")
+    }
+
+    /// Each chain is sized so the width asked for falls right on a level, for every
+    /// size from a thumbnail's to the widest glow's, with two levels below it unless
+    /// that would make its first level finer than the light it starts from.
+    @Test(arguments: [0.6, 1.5, 4, 9.5, 20, 41, 90, 250], [1.0, 2.0])
+    func chainLandsTheWidthOnALevel(width: Double, minStep: Double) {
+        let chain = Glow.Chain(width: width, levelsBelow: 2, levelsAbove: 2, source: CGSize(width: 2560, height: 1707), minStep: minStep)
+        #expect(chain.sizes.count == chain.anchor + 2 && chain.step >= minStep && chain.step <= 4.5)
+        if width / Glow.Chain.levelSigma(1) >= minStep {
+            #expect(abs(Glow.Chain.levelSigma(chain.anchor) * chain.step / width - 1) < 1e-9)
+            #expect(chain.anchor >= 3 || width / Glow.Chain.levelSigma(chain.anchor + 1) < minStep, "anchor \(chain.anchor) for \(width)")
+        }
+        // A first step of 2–4 pixels, unless the finer blurs need a finer first level.
+        #expect(chain.anchor > 3 ? (1.9...4.3).contains(chain.step) : chain.step <= 4.3, "step \(chain.step) for \(width)")
+    }
+
+    /// The glow around a small light is round, not square: as bright along the
+    /// diagonals as along the axes, at the preview's size.
+    @Test func glowIsRound() {
+        let size: CGFloat = 2560, c: CGFloat = 1280
+        let dot = solid(40, 40, 40, size: 3).transformed(by: CGAffineTransform(translationX: c - 1, y: c - 1))
+        let base = dot.composited(over: solid(0.01, 0.01, 0.01, size: size)).cropped(to: CGRect(x: 0, y: 0, width: size, height: size))
+        for values: [ParamKey: Double] in [[.bloomAmount: 100, .bloomThreshold: 0], [.halationAmount: 100]] {
+            let output = render(base, values)
+            // The glow at whole pixels along the diagonal, and along the axis at the
+            // same distance, between two pixels.
+            func glow(_ dx: CGFloat, _ dy: CGFloat) -> Float { pixel(output, x: c + 0.5 + dx, y: c + 0.5 + dy).x - 0.01 }
+            for d: CGFloat in [6, 11, 23, 45] {
+                let r = d * 2.squareRoot()
+                let t = Float(r - r.rounded(.down))
+                let axis = glow(r.rounded(.down), 0) * (1 - t) + glow(r.rounded(.down) + 1, 0) * t
+                let diagonal = glow(d, d)
+                #expect(abs(diagonal / axis - 1) < 0.1, "\(values.keys.map(\.rawValue)) at \(Int(r)) px: axis \(axis), diagonal \(diagonal)")
+            }
+        }
     }
 
     @Test func clearStaysClear() {
@@ -172,10 +222,10 @@ import Testing
         #expect(ParamCatalog.spec(for: .halationAmount)?.fixedDefault == 0)
     }
 
-    /// The fitted halo spreads each carry all the halating light.
-    @Test func haloWeightsSumToOne() {
-        #expect(abs(Glow.halationRedWeights.reduce(0, +) - 1) < 0.01)
-        #expect(abs(Glow.halationGreenWeights.reduce(0, +) - 1) < 0.01)
+    /// The glows' weights carry all the light that glows.
+    @Test func glowWeightsSumToOne() {
+        #expect(abs(Glow.halationWeights.reduce(0, +) - 1) < 1e-9)
+        #expect(Glow.halationWeights.count == Glow.halationLevels.count)
         #expect(abs(Glow.bloomWeights.reduce(0, +) - 1) < 1e-9)
     }
 }

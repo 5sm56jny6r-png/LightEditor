@@ -71,6 +71,7 @@ Tests that need something big are skipped unless it's there:
 - `Models/` (from `scripts/fetch-models.sh`) runs the real LaMa, diffusion and depth model tests (`DepthModelTests`; `DEPTH_CHECK=<folder>` also writes the fixtures' depth maps to look at). They take about 40 s, so `scripts/test-fast.sh` skips them unless you pass `--models`. A git worktree has no `Models/`; `scripts/test-ui.sh` links the main checkout's, or run `ln -s <main checkout>/Models Models`.
 
 - `GLOW_CHECK=<folder>` makes `GlowCheckTests` write bloom and halation pictures to look at: a synthetic night scene (lamps of several sizes, a lit window, neon, a gray wall that isn't a light) and, with RAW fixtures, each RAW, in several settings. `GlowTests` checks the behavior itself.
+- `GLOW_PROFILE=1` makes `GlowProfileTests` print what bloom and halation cost: the GPU time, passes and pixels of preview frames, a full-size tile and a 61 MP export, with and without them. Add `EDITORCORE_RAW_FIXTURES` to grade a real ARW, and `GLOW_PROFILE_ONLY=<variant>` with `CI_PRINT_TREE=4` to see one variant's passes.
 - `LOOK_CALIBRATION` is set by `just calibrate-looks` (see [LOOK-CALIBRATION.md](LOOK-CALIBRATION.md)), which uses `LookCalibrationTests` to decode and render. `BuiltInLookTests` checks its results on every run: gray ramps stay in order, also at half Amount, blown highlights stay white, and hues don't jump or swap.
 
 ### Recipe format
