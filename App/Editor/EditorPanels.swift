@@ -137,8 +137,8 @@ struct ColorPanel: View {
     }
 }
 
-/// Creative effects, in the order they're applied: the film LUT, then the
-/// post-crop vignette, then grain.
+/// Creative effects, in the order they're applied: the film LUT, bloom and
+/// halation, then the post-crop vignette, then grain.
 struct EffectsPanel: View {
     let model: EditorModel
     @State private var importingLUT = false
@@ -171,7 +171,14 @@ struct EffectsPanel: View {
                 }
             }
 
-            PanelHeader(title: "Vignette", model: model, group: .effects)
+            PanelHeader(title: "Bloom", model: model, group: .effects)
+            ParamSlider(model: model, key: .bloomAmount, label: "Amount")
+            ParamSlider(model: model, key: .bloomSize, label: "Size")
+            ParamSlider(model: model, key: .bloomThreshold, label: "Threshold")
+            PanelHeader(title: "Halation")
+            ParamSlider(model: model, key: .halationAmount, label: "Amount")
+            ParamSlider(model: model, key: .halationSize, label: "Size")
+            PanelHeader(title: "Vignette")
             ParamSlider(model: model, key: .vignetteAmount, label: "Amount")
             ParamSlider(model: model, key: .vignetteMidpoint)
             PanelHeader(title: "Grain")

@@ -131,6 +131,26 @@ struct PerformanceBudgetTests {
         Self.check("preview frame 2560 px", time, budget: .milliseconds(60))
     }
 
+    /// A preview frame with the heavy recipe plus bloom and halation at their widest,
+    /// which add a dozen wide blurs of the whole frame.
+    @Test func glowFrame() throws {
+        Kernels.warmUp()
+        _ = Glow.compiled
+        var recipe = Self.heavyRecipe
+        for (key, value) in [(ParamKey.bloomAmount, 50.0), (.bloomSize, 100), (.bloomThreshold, 40), (.halationAmount, 50), (.halationSize, 100)] {
+            recipe.setScalar(key, value, at: testClock.now())
+        }
+        let base = Self.previewBase
+        let inputs = GradeInputs(defaults: RenderGoldenTests.warmDefaults)
+        let buffer = try #require(PixelBuffers.make(width: Int(Self.previewSize.width), height: Int(Self.previewSize.height)))
+        let destination = CIRenderDestination(pixelBuffer: buffer)
+        let time = try Self.median {
+            let image = GradeGraph.apply(recipe, to: base, inputs: inputs)
+            _ = try RenderContext.shared.startTask(toRender: image, to: destination).waitUntilCompleted()
+        }
+        Self.check("glow frame 2560 px (bloom and halation)", time, budget: .milliseconds(80))
+    }
+
     /// A preview frame with depth, luminance and color range masks, the kind of
     /// recipe that tap-to-pick produces.
     @Test func rangeMaskedFrame() throws {

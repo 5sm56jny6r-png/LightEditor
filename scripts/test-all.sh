@@ -75,8 +75,8 @@ wait
 report "performance budgets"
 
 echo "▶ everything else, in parallel"
-# The unit tests' own stall detector only watches output, and the AI-model tests go quiet
-# for minutes under this load; the CPU-aware watchdog around the stage catches real hangs.
+# The AI-model tests go quiet for minutes under this load, so the unit tests' own stall
+# detector gets longer; the watchdog around the stage still catches real hangs.
 early=()
 stage "unit, RAW and models" 150 600 env EDITORCORE_RAW_FIXTURES=$PWD/Fixtures TEST_STALL_SECONDS=420 scripts/test-fast.sh --models
 early+=$last_pid

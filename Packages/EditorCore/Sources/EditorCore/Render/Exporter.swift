@@ -231,9 +231,9 @@ public enum Exporter {
         var inputs = GradeInputs(defaults: info.defaults, luts: luts, aiMasks: aiMasks)
         inputs.inpaints = try await prepareInpaints(recipe, source: source, decoder: decoder)
         if usesPresenceGuide(recipe) {
-            // Clarity's and dehaze's wide blurs at full size more than double peak
-            // memory (1.3 → 3.1 GB for a 61 MP dehaze), enough to fail on an iPhone.
-            // Blurring the 2560 px decode looks the same, as in the preview.
+            // Clarity's, dehaze's and the glow's wide blurs at full size more than
+            // double peak memory (1.3 → 3.1 GB for a 61 MP dehaze), enough to fail on
+            // an iPhone. Blurring the 2560 px decode looks the same, as in the preview.
             inputs.presenceGuide = try await decoder.decode(source, rawStage: recipe.rawStage, longEdge: 2560).image
         }
         var image = GradeGraph.apply(recipe, to: base, inputs: inputs)
@@ -325,10 +325,11 @@ public enum Exporter {
         return metadata
     }
 
-    /// Whether a full-size render of the recipe blurs the 2560 px decode for clarity
-    /// and dehaze, so callers that render many photos can decode it ahead of time.
+    /// Whether a full-size render of the recipe blurs the 2560 px decode for clarity,
+    /// dehaze, bloom or halation, so callers that render many photos can decode it
+    /// ahead of time.
     public static func usesPresenceGuide(_ recipe: Recipe) -> Bool {
-        recipe.scalar(.clarity) != nil || recipe.scalar(.dehaze) != nil
+        recipe.scalar(.clarity) != nil || recipe.scalar(.dehaze) != nil || Glow.isActive(recipe)
     }
 
     /// Makes sure every AI mask in the recipe is computed (they're cached per photo),

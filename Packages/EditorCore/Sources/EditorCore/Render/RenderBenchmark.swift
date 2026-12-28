@@ -38,7 +38,7 @@ public enum RenderBenchmark {
         do {
             let cold = try body()
             let warm = try (0..<runs).map { _ in try body() }.sorted()[runs / 2]
-            log(String(format: "%@: cold %.0f ms, warm %.0f ms", label, cold, warm))
+            log(String(format: "%@: cold %.0f ms, warm %.1f ms", label, cold, warm))
         } catch {
             log("\(label): failed \(error)")
         }
@@ -69,6 +69,25 @@ public enum RenderBenchmark {
             }
             measure("fit, grade 2560 then scale (today)", log: log) {
                 try time(fit(GradeGraph.apply(recipe, to: base.image, inputs: inputs)), rect: screenRect)
+            }
+            // Bloom and halation on top of the same edit (docs/spikes/halation-bloom.md).
+            let glows: [(String, [(ParamKey, Double)])] = [
+                ("bloom", [(.bloomAmount, 50)]),
+                ("halation", [(.halationAmount, 50)]),
+                ("bloom and halation", [(.bloomAmount, 50), (.halationAmount, 50)]),
+                ("bloom and halation, smallest", [(.bloomAmount, 50), (.bloomSize, 0), (.halationAmount, 50), (.halationSize, 0)]),
+                ("bloom and halation, widest", [(.bloomAmount, 50), (.bloomSize, 100), (.halationAmount, 50), (.halationSize, 100)]),
+            ]
+            func glowing(_ values: [(ParamKey, Double)]) -> Recipe {
+                var glowing = recipe
+                for (key, value) in values { glowing.setScalar(key, value, at: HLCStamp(millis: 3, node: "bench")) }
+                return glowing
+            }
+            for (label, values) in glows {
+                let glowRecipe = glowing(values)
+                measure("fit, grade 2560 with \(label)", log: log) {
+                    try time(fit(GradeGraph.apply(glowRecipe, to: base.image, inputs: inputs)), rect: screenRect)
+                }
             }
             var proxies: [Int: DecodedImage] = [:]
             for edge in [1280, 800, 640] {
@@ -124,6 +143,10 @@ public enum RenderBenchmark {
                 guided.presenceGuide = base.image
                 measure("100%, grade cached tiles, blurs from 2560", log: log) {
                     try time(GradeGraph.apply(recipe, to: tiled, inputs: guided), rect: center)
+                }
+                let glowRecipe = glowing(glows[2].1)
+                measure("100%, grade cached tiles, blurs from 2560, bloom and halation", log: log) {
+                    try time(GradeGraph.apply(glowRecipe, to: tiled, inputs: guided), rect: center)
                 }
                 // How far the guided blurs land from the full-resolution ones, in sRGB 8-bit steps.
                 let probe = CGRect(x: center.midX - 128, y: center.midY - 128, width: 256, height: 256)

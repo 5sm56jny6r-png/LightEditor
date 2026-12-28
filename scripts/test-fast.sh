@@ -10,10 +10,14 @@
 #                                                 re-record goldens after an intended change
 #
 # The full log is in build/test-fast.log. See docs/TESTING.md for which test covers what.
-# A run whose log stops growing for TEST_STALL_SECONDS (default 120) is a hang: it's
-# stopped, and the tests that started but never finished are listed.
+# A run whose log stops growing and whose processes use no CPU for TEST_STALL_SECONDS
+# (default 120) is a hang: it's stopped, and the tests that started but never finished
+# are listed. Output alone isn't enough: swift test hands on the tests' output in
+# blocks when it goes to a file, so the last minutes of a run whose slowest tests print
+# little (the camera-match fits) show up all at once at the end.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+source scripts/lib/watchdog.sh
 mkdir -p build
 log=build/test-fast.log
 started=$(date +%s)
@@ -26,15 +30,18 @@ done
 stall=${TEST_STALL_SECONDS:-120}
 swift test --package-path Packages/EditorCore $skip $args > $log 2>&1 &
 runner=$!
-stalled=0 last_size=-1 quiet=0
+stalled=0 last_size=-1 last_cpu=-1 quiet=0
 while kill -0 $runner 2>/dev/null; do
     sleep 5
     size=$(stat -f %z $log 2>/dev/null || echo 0)
-    if (( size == last_size )); then (( quiet += 5 )); else quiet=0 last_size=$size; fi
+    cpu=$(tree_cpu $runner 2>/dev/null || echo 0)
+    # Progress is new output or a changed CPU total (it drops when a process exits).
+    if (( size == last_size && cpu == last_cpu )); then (( quiet += 5 )); else quiet=0 last_size=$size last_cpu=$cpu; fi
     if (( quiet >= stall )); then
         stalled=1
-        pkill -P $runner 2>/dev/null; kill $runner 2>/dev/null
-        pkill -f "swiftpm-testing-helper.*EditorCoreTests" 2>/dev/null
+        kill_tree $runner
+        # Only this checkout's test helper: other worktrees run their own.
+        pkill -f "swiftpm-testing-helper.*$PWD/Packages/EditorCore/" 2>/dev/null
         break
     fi
 done
@@ -43,7 +50,7 @@ rc=$?
 elapsed=$(( $(date +%s) - started ))
 
 if (( stalled )); then
-    echo "HUNG: no test output for ${stall} s; stopped after ${elapsed} s (full log: $log)"
+    echo "HUNG: no test output and no CPU use for ${stall} s; stopped after ${elapsed} s (full log: $log)"
     echo "Started but never finished:"
     python3 - $log <<'PY'
 import re, sys

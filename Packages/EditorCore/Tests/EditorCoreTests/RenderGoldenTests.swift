@@ -129,6 +129,12 @@ import UniformTypeIdentifiers
             $0.setScalar(.vignetteMidpoint, 30, at: stampClock.now())
             $0.setScalar(.grainAmount, 40, at: stampClock.now())
         },
+        Case("bloom-halation") {
+            $0.setScalar(.bloomAmount, 60, at: stampClock.now())
+            $0.setScalar(.bloomThreshold, 50, at: stampClock.now())
+            $0.setScalar(.halationAmount, 70, at: stampClock.now())
+            $0.setScalar(.halationSize, 80, at: stampClock.now())
+        },
         Case("lens-corrections") {
             $0.setScalar(.lensDistortion, 40, at: stampClock.now())
             $0.setScalar(.lensFringeRed, 30, at: stampClock.now())
