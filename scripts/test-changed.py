@@ -57,7 +57,7 @@ RULES = [
       CORE + "Render/AutoStraighten.swift", CORE + "Render/AIMasks.swift", CORE + "Render/PreviewRenderer.swift",
       CORE + "Render/PreviewSupport.swift", CORE + "Render/Exporter.swift",
       CORE + "Library/OriginalsCache.swift", "Packages/EditorCore/Tests/EditorCoreTests/OriginalsCacheTests.swift",
-      CORE + "Presets/SonyLooks.swift", CORE + "Presets/SonyMakerNote.swift", CORE + "Presets/FilmSimulations.swift",
+      CORE + "Presets/SonyLooks.swift", CORE + "Presets/SonyMakerNote.swift", CORE + "Presets/FilmSimulations.swift", CORE + "Presets/FilmSimulationsOnSony.swift",
       "Fixtures/*.ARW", "Fixtures/*.raf", "Fixtures/*.RAF", "Fixtures/*.dng", "Fixtures/*.DNG", "Fixtures/*.jpg",
       "Packages/EditorCore/Tests/EditorCoreTests/Fixtures/Goldens/raw-*"], "raw", None),
     ([CORE + "Render/Inpainting.swift", CORE + "Render/DiffusionInpainting.swift", CORE + "Render/DiffusionSampler.swift",

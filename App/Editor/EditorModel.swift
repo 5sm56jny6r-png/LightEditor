@@ -1453,6 +1453,7 @@ final class EditorModel: Identifiable {
             pushHistory(label: "Original")
             return
         }
+        let preset = fitted(preset)
         presetBase = base
         activePreset = preset
         presetAmount = 1
@@ -1460,6 +1461,9 @@ final class EditorModel: Identifiable {
         pushHistory(label: "Preset “\(preset.name)”")
         computeMissingAIMasks()
     }
+
+    /// The preset with the values meant for this photo's camera.
+    private func fitted(_ preset: Preset) -> Preset { info.map(preset.fitted(to:)) ?? preset }
 
     func setPresetAmount(_ amount: Double, commit: Bool) {
         guard let preset = activePreset, let presetBase else { return }
@@ -1477,7 +1481,7 @@ final class EditorModel: Identifiable {
     func presetThumbnail(_ preset: Preset?) async -> SendableImage? {
         guard let decoded = base else { return nil }
         let start = presetBase ?? recipe
-        let recipe = preset.map { start.applying($0, amount: 1, defaults: defaults, stamp: HLCStamp(millis: 0, node: "tile")) } ?? start
+        let recipe = preset.map { start.applying(fitted($0), amount: 1, defaults: defaults, stamp: HLCStamp(millis: 0, node: "tile")) } ?? start
         let inputs = GradeInputs(defaults: defaults, luts: app.lutStore, aiMasks: aiStore)
         let box = UncheckedImage(decoded.image)
         return await Task.detached(priority: .userInitiated) {

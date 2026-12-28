@@ -6,7 +6,7 @@ import Testing
 /// The built-in camera looks are fitted numbers (`scripts/looks/calibrate.py`), so these
 /// check what a fit can get wrong between and beyond the colors it saw.
 @Suite struct BuiltInLookTests {
-    static let looks = SonyLooks.presets + FilmSimulations.presets
+    static let looks = SonyLooks.presets + FilmSimulations.presets + FilmSimulations.onSony
 
     /// One row of pixels through a preset, clipped to 0...1 like the screen and saved files.
     private func render(_ pixels: [SIMD4<Float>], _ preset: Preset, amount: Double = 1) -> [SIMD4<Float>] {

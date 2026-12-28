@@ -1,0 +1,6 @@
+{
+ "name": "Fujifilm film simulations on Sony photos",
+ "model": "fuji-on-sony",
+ "body": "sony",
+ "looksFrom": "fujifilm"
+}

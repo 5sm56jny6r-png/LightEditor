@@ -5,9 +5,10 @@ The built-in Sony Creative Looks and Fujifilm film simulations are ordinary slid
 ```sh
 just calibrate-looks sony          # photos, fit and report (about 6 minutes, half of it downloading)
 just calibrate-looks fujifilm fit  # one step: photos, fit or report
+just calibrate-looks fujifilm-on-sony  # the Fujifilm looks for Sony photos
 ```
 
-Results land in `build/looks/<camera>/`: `compare-*.png` (camera, built-in preset and new preset side by side) and `presets.swift`, to paste into `SonyLooks.swift` or `FilmSimulations.swift`.
+Results land in `build/looks/<camera>/`: `compare-*.png` (camera, built-in preset and new preset side by side) and `presets.swift`, to paste into `SonyLooks.swift`, `FilmSimulations.swift` or `FilmSimulationsOnSony.swift`.
 
 ## How it works
 
@@ -66,6 +67,31 @@ Grays land at 0.5 to 0.9 and everyday skin, foliage and sky at about 1 to 1.5. T
 **How close the references are to the cameras' JPEGs** (mean ΔE2000): 0.4 to 1.3 for the α7R V and 7CR, 0.7 for FL, 0.8 to 2.5 for most other Sony bodies; more where Dynamic Range Optimizer worked hard. 0.7 to 1.0 for the X100VI series in twelve simulations, 2.0 for the one X-T5 JPEG.
 
 Not checked against a real JPEG, for lack of one: PT, VV2, IN, SH, BW and SE (the same arithmetic as the others with their own tables; Sepia's tint was measured on an α7 V), and Acros and Monochrome without a color filter.
+
+## Fujifilm looks on Sony photos
+
+Every photo can use every look, but two cameras' RAWs of one scene don't decode to the same colors or brightness. The Fujifilm presets made for an X-T5 were about ΔE 2 off on α7R V photos. So each film simulation has a second version, fitted to Sony RAWs. The app shows one preset, and `Preset.fitted(to:)` picks the version by the photo's make, per photo in bulk edits. Every other camera gets the X-T5's version.
+
+`cameras/fujifilm-on-sony.json` fits them: Sony's RAWs and photos, Fujifilm's looks. No photo exists of one scene by both cameras in every look, so the reference is computed. The same chart written into a RAW of each gives the matrix from what the α7R V's sensor reads to what the X-T5's would, and the Fujifilm model takes it from there. The matrix includes 0.28 EV (0.24 to 0.33 over the scenes): what separates the two sensors when Provia on one is as bright as ST on the other.
+
+| Look | Scenes: X-T5's preset | Sony version | held out | Real α7R V and 7CR photos: X-T5's preset | Sony version |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Provia | 2.0 | 0.97 | 1.02 | 1.9 | 0.83 |
+| Velvia | 2.2 | 1.13 | 1.20 | 2.1 | 1.01 |
+| Astia | 2.1 | 1.02 | 1.07 | 2.0 | 0.89 |
+| Classic Chrome | 1.9 | 0.97 | 1.01 | 1.7 | 0.81 |
+| Classic Neg. | 2.2 | 1.19 | 1.25 | 2.0 | 0.86 |
+| Nostalgic Neg. | 1.9 | 1.06 | 1.10 | 1.8 | 0.90 |
+| Pro Neg. Hi | 2.0 | 1.01 | 1.06 | 1.9 | 0.87 |
+| Pro Neg. Std | 2.0 | 0.95 | 0.98 | 1.8 | 0.82 |
+| Eterna | 1.9 | 0.86 | 0.90 | 1.7 | 0.68 |
+| Eterna Bleach Bypass | 2.0 | 0.95 | 0.99 | 1.8 | 0.68 |
+| Reala Ace | 2.1 | 1.00 | 1.04 | 1.9 | 0.81 |
+| Acros | 1.6 | 0.45 | 0.46 | 1.5 | 0.30 |
+| Monochrome | 1.5 | 0.41 | 0.48 | 1.4 | 0.29 |
+| Sepia | 1.9 | 0.95 | 1.01 | 1.9 | 0.94 |
+
+Over the whole picture, 29 photos by other Sony bodies go from 1.7 to 1.3 on average. The α7 IV is the exception: Apple's decoder makes it 1 to 2 L* darker, so it goes from about 0.9 to 1.7. A nudge of Exposure fixes that, as with the Sony looks.
 
 ## Adding a camera
 

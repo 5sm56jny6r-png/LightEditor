@@ -6,6 +6,7 @@ import Foundation
 public enum BulkChange: Sendable, Codable {
     case paste(RecipeClip, groups: Set<PasteGroup>, mode: PasteMode)
     case values([ParamKey: Double], mode: PasteMode)
+    /// Fitted to each photo's camera (`Preset.fitted(to:)`).
     case preset(Preset, amount: Double)
     /// Each photo's own camera look, read from its file (`SourceInfo.cameraLook`);
     /// photos without one are left as they are.
@@ -20,7 +21,7 @@ public enum BulkChange: Sendable, Codable {
         case .values(let values, let mode):
             recipe.applying(values, mode: mode, defaults: defaults, stamp: stamp)
         case .preset(let preset, let amount):
-            recipe.applying(preset, amount: amount, defaults: defaults, stamp: stamp)
+            recipe.applying(preset.fitted(to: info), amount: amount, defaults: defaults, stamp: stamp)
         case .cameraLook(let amount):
             info.cameraLook.map { recipe.applying($0, amount: amount, defaults: defaults, stamp: stamp) } ?? recipe
         case .reset:
