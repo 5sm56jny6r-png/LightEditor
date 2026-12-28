@@ -20,6 +20,7 @@ tab-detail | description | filmstrip.1
 tab-effects | action | editor.more
 tab-effects | action | lutPicker
 tab-effects | action | view.background
+tab-effects | contrast | ""
 tab-effects | contrast | editor.title
 tab-effects | contrast | view.zoomPercent
 tab-effects | description | ""
