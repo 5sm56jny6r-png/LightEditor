@@ -3,8 +3,9 @@ import Foundation
 /// Built-in presets that aim for the look of popular color and black-and-white
 /// negative films, scanned by a lab: their color, tone, grain, softness and glow.
 ///
-/// Unlike the camera looks, nothing measured them: each is set by eye from what the film
-/// is known for (see docs/spikes/film-stocks.md), with this app's own controls.
+/// Each is named after its film. Unlike the camera looks, nothing measured them: each is
+/// set by eye from what the film is known for (see docs/spikes/film-stocks.md), with this
+/// app's own controls. Film names stay out of App Store text (they're trademarks).
 public enum FilmStocks {
     public static let collection = "Film stocks"
 
@@ -48,7 +49,7 @@ public enum FilmStocks {
 
     public static let presets: [Preset] = [
         // Kodak Portra 160: the softest and most natural, with very fine grain.
-        preset(1, "Portrait 160", CameraLook(
+        preset(1, "Portra 160", CameraLook(
             light: .init(exposure: 0.1, contrast: -4, highlights: -22, shadows: 6, whites: -8, blacks: 0),
             curves: .init(
                 main: [0.02, 0.092, 0.188, 0.338, 0.492, 0.643, 0.781, 0.873, 1],
@@ -64,7 +65,7 @@ public enum FilmStocks {
         ), Texture(grain: 10, grainSize: 15, roughness: 30, grainColor: 15, softness: 35, halation: 6)),
 
         // Kodak Portra 400: warm, glowing skin and creamy highlights; the classic portrait film.
-        preset(2, "Portrait 400", CameraLook(
+        preset(2, "Portra 400", CameraLook(
             light: .init(exposure: 0.1, contrast: 4, highlights: -22, shadows: 0, whites: -8, blacks: -2),
             curves: .init(
                 main: [0.015, 0.085, 0.18, 0.333, 0.49, 0.645, 0.785, 0.877, 1],
@@ -80,7 +81,7 @@ public enum FilmStocks {
         ), Texture(grain: 16, grainSize: 22, roughness: 40, grainColor: 20, softness: 40, halation: 10)),
 
         // Kodak Portra 800: warmer, richer and grainier, for dim light.
-        preset(3, "Portrait 800", CameraLook(
+        preset(3, "Portra 800", CameraLook(
             light: .init(exposure: 0.05, contrast: 10, highlights: -20, shadows: 0, whites: -6, blacks: -4),
             curves: .init(
                 main: [0.012, 0.078, 0.17, 0.325, 0.488, 0.648, 0.79, 0.882, 1],
@@ -97,7 +98,7 @@ public enum FilmStocks {
 
         // Fujifilm Pro 400H, overexposed as wedding photographers shot it: airy and pastel,
         // with mint greens and soft pink skin.
-        preset(4, "Pastel 400", CameraLook(
+        preset(4, "Pro 400H", CameraLook(
             light: .init(exposure: 0.3, contrast: -12, highlights: -25, shadows: 8, whites: -6, blacks: 6),
             curves: .init(
                 main: [0.035, 0.112, 0.21, 0.358, 0.507, 0.652, 0.785, 0.872, 1],
@@ -114,7 +115,7 @@ public enum FilmStocks {
 
         // Kodak Ultramax 400, after a real lab scan of one (docs/spikes/film-stocks.md): deep,
         // olive shadows, rich warm colors and darker greens. The everyday consumer film.
-        preset(10, "Everyday 400", CameraLook(
+        preset(10, "Ultramax 400", CameraLook(
             light: .init(exposure: -0.05, contrast: 16, highlights: -24, shadows: -10, whites: -10, blacks: -6),
             curves: .init(
                 main: [0.015, 0.066, 0.146, 0.298, 0.462, 0.628, 0.776, 0.872, 1],
@@ -130,7 +131,7 @@ public enum FilmStocks {
         ), Texture(grain: 26, grainSize: 28, roughness: 50, grainColor: 30, softness: 45, halation: 12)),
 
         // Kodak Gold 200: golden and nostalgic, warm colors up front.
-        preset(5, "Golden 200", CameraLook(
+        preset(5, "Gold 200", CameraLook(
             light: .init(exposure: 0, contrast: 10, highlights: -15, shadows: -4, whites: -2, blacks: -4),
             curves: .init(
                 main: [0.015, 0.08, 0.172, 0.326, 0.488, 0.647, 0.787, 0.88, 1],
@@ -146,7 +147,7 @@ public enum FilmStocks {
         ), Texture(grain: 24, grainSize: 30, roughness: 50, grainColor: 25, softness: 45, halation: 10)),
 
         // Kodak Ektar 100: vivid and crisp, with deep blues and the finest grain.
-        preset(6, "Vivid 100", CameraLook(
+        preset(6, "Ektar 100", CameraLook(
             light: .init(exposure: 0, contrast: 16, highlights: -14, shadows: -6, whites: 0, blacks: -6),
             curves: .init(
                 main: [0.008, 0.075, 0.165, 0.322, 0.488, 0.655, 0.8, 0.892, 1],
@@ -162,7 +163,7 @@ public enum FilmStocks {
         ), Texture(grain: 8, grainSize: 10, roughness: 30, grainColor: 15, softness: 20, halation: 6)),
 
         // CineStill 800T: tungsten cinema film, teal shadows and red halos round the lights.
-        preset(7, "Tungsten 800", CameraLook(
+        preset(7, "CineStill 800T", CameraLook(
             light: .init(exposure: 0, contrast: 8, highlights: -18, shadows: 0, whites: 0, blacks: -2),
             curves: .init(
                 main: [0.02, 0.085, 0.178, 0.33, 0.49, 0.646, 0.785, 0.877, 1],
@@ -178,7 +179,7 @@ public enum FilmStocks {
         ), Texture(grain: 28, grainSize: 32, roughness: 55, grainColor: 30, softness: 40, halation: 60, bloom: 15)),
 
         // Kodak Tri-X 400: punchy black and white with deep blacks and gritty grain.
-        preset(8, "Classic B&W 400", CameraLook(
+        preset(8, "Tri-X 400", CameraLook(
             light: .init(exposure: 0, contrast: 20, highlights: -12, shadows: -4, whites: 4, blacks: -6),
             curves: .init(
                 main: [0.01, 0.07, 0.16, 0.32, 0.49, 0.66, 0.81, 0.9, 1],
@@ -191,7 +192,7 @@ public enum FilmStocks {
         ), Texture(grain: 30, grainSize: 30, roughness: 60, grainColor: 0, softness: 30)),
 
         // Ilford HP5 Plus: softer black and white with a long tonal range.
-        preset(9, "Soft B&W 400", CameraLook(
+        preset(9, "HP5 Plus", CameraLook(
             light: .init(exposure: 0.05, contrast: 0, highlights: -18, shadows: 6, whites: 0, blacks: 0),
             curves: .init(
                 main: [0.02, 0.095, 0.192, 0.342, 0.495, 0.645, 0.785, 0.877, 1],

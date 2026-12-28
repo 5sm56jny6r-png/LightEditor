@@ -316,7 +316,7 @@ final class FeatureTourTests: XCTestCase {
 
     /// The film-stock presets on the cat by the window (the tour's only RAW): a few looks
     /// from the Film stocks section,
-    /// then Portrait 400's new Effects controls, Softness and the grain's Roughness and
+    /// then Portra 400's new Effects controls, Softness and the grain's Roughness and
     /// Color, pushed further.
     func testFilmStocks() throws {
         let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
@@ -337,9 +337,9 @@ final class FeatureTourTests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.68)),
                        withVelocity: .default, thenHoldForDuration: 0.15)
         }
-        // Down the section, then back up to Portrait 400 for the Effects part.
-        for (look, down) in [("Portrait 160", true), ("Pastel 400", true), ("Everyday 400", true), ("Tungsten 800", true),
-                             ("Classic B&W 400", true), ("Portrait 400", false)] {
+        // Down the section, then back up to Portra 400 for the Effects part.
+        for (look, down) in [("Portra 160", true), ("Pro 400H", true), ("Ultramax 400", true), ("CineStill 800T", true),
+                             ("Tri-X 400", true), ("Portra 400", false)] {
             let tile = element("preset.\(look)")
             let (from, to): (CGFloat, CGFloat) = down ? (0.84, 0.74) : (0.68, 0.78)
             for _ in 0..<8 where !(tile.exists && tile.isHittable) {
@@ -356,7 +356,7 @@ final class FeatureTourTests: XCTestCase {
         tab("Effects")
         let softness = element("slider.effects.softness")
         guard reveal(softness, label: "SOFTNESS") else { return XCTFail("couldn't find the softness slider") }
-        XCTAssertEqual(element("value.effects.softness").label, "40", "Portrait 400 didn't set Softness")
+        XCTAssertEqual(element("value.effects.softness").label, "40", "Portra 400 didn't set Softness")
         shot("portrait-400-effects")
         drag(softness, from: 0.4, to: 1.0)
         shot("softness-100")
