@@ -82,3 +82,63 @@ import Testing
         #expect(abs(after ?? 99) < 0.5)
     }
 }
+
+/// Straightening by a line placed on the photo (`LevelLine`).
+@Suite struct LevelLineTests {
+    private func degrees(_ a: CGPoint, _ b: CGPoint) -> Double? { LevelLine.correction(from: a, to: b)?.degrees }
+
+    @Test func levelLineNeedsNoChange() throws {
+        let found = try #require(LevelLine.correction(from: CGPoint(x: 10, y: 50), to: CGPoint(x: 200, y: 50)))
+        #expect(abs(found.degrees) < 1e-9)
+        #expect(found.orientation == .horizontal)
+    }
+
+    @Test func aLineRisingToTheRightTurnsClockwise() throws {
+        // y points down: the right end is higher on screen, so the photo is turned
+        // counter-clockwise and needs a clockwise (negative) turn.
+        let rise = tan(5 * Double.pi / 180) * 100
+        let found = try #require(degrees(CGPoint(x: 0, y: 100), CGPoint(x: 100, y: 100 - rise)))
+        #expect(abs(found + 5) < 1e-9)
+    }
+
+    @Test func eitherOrderGivesTheSameAnswer() {
+        let a = CGPoint(x: 30, y: 80), b = CGPoint(x: 260, y: 61)
+        #expect(abs(degrees(a, b)! - degrees(b, a)!) < 1e-9)
+    }
+
+    @Test func steepLinesBecomeUpright() throws {
+        // A post leaning right at the top by 3°.
+        let lean = tan(3 * Double.pi / 180) * 200
+        let found = try #require(LevelLine.correction(from: CGPoint(x: 100, y: 300), to: CGPoint(x: 100 + lean, y: 100)))
+        #expect(found.orientation == .vertical)
+        // Leaning right is turned clockwise; a counter-clockwise turn stands it up.
+        #expect(abs(found.degrees - 3) < 1e-9)
+        let other = try #require(LevelLine.correction(from: CGPoint(x: 100 + lean, y: 100), to: CGPoint(x: 100, y: 300)))
+        #expect(abs(other.degrees - 3) < 1e-9)
+    }
+
+    @Test func tooShortIsIgnored() {
+        #expect(LevelLine.correction(from: .zero, to: CGPoint(x: 5, y: 5)) == nil)
+    }
+
+    /// The sign matches the renderer's: a level line turned by the straighten
+    /// transform measures as exactly that turn's opposite.
+    @Test func undoesTheStraightenTransform() throws {
+        let extent = CGRect(x: 0, y: 0, width: 600, height: 400)
+        for angle in [-12.0, -2.5, 0.7, 8] {
+            let turn = GradeGraph.straightenTransform(angle: angle, extent: extent)
+            // Core Image has y up; flip into screen space, y down.
+            func onScreen(_ p: CGPoint) -> CGPoint { let q = p.applying(turn); return CGPoint(x: q.x, y: extent.height - q.y) }
+            let found = try #require(degrees(onScreen(CGPoint(x: 100, y: 200)), onScreen(CGPoint(x: 500, y: 200))))
+            #expect(abs(found + angle) < 1e-6, "\(angle)")
+        }
+    }
+
+    @Test func levelingAddsToTheAngleAndClearsAuto() {
+        let geometry = CropGeometry(angle: 2, auto: AutoStraighten(method: .horizon, detected: 2, tweak: 0))
+        let leveled = LevelLine.leveling(geometry, by: -3.26)
+        #expect(leveled.angle == -1.3)
+        #expect(leveled.auto == nil)
+        #expect(LevelLine.leveling(CropGeometry(angle: 40), by: 10).angle == 45)
+    }
+}

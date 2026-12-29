@@ -1109,11 +1109,15 @@ struct CopyEditsMenu<Label: View>: View {
 /// while it was open. Lets the user restore or discard the edits without touching the
 /// stored edit unless they act.
 struct SafeOpenBanner: View {
-    let model: EditorModel
+    @Bindable var model: EditorModel
     @Environment(\.interfaceTheme) private var interfaceTheme
+    @State private var showsAllSteps = false
+
+    /// Recent steps shown before "Show all".
+    private static let recentCount = 5
 
     var body: some View {
-        if model.safeOpenRecovery != nil {
+        if let recovery = model.safeOpenRecovery {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -1123,6 +1127,11 @@ struct SafeOpenBanner: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if !recovery.steps.isEmpty {
+                    stepList(recovery.steps)
+                } else if recovery.tools.count > 1 {
+                    toolList(recovery.tools)
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) {
@@ -1146,9 +1155,102 @@ struct SafeOpenBanner: View {
     }
 
     private var restoreButton: some View {
-        Button("Restore edits") { model.restoreSafeOpenEdits() }
+        let left = model.recoveryExcludedSteps.count + model.recoveryExcludedTools.count
+        return Button(left == 0 ? "Restore edits" : "Restore the rest") { model.restoreSafeOpenEdits() }
             .buttonStyle(AccentButtonStyle())
             .accessibilityIdentifier("safeOpen.restore")
+    }
+
+    /// The draft's steps, newest first: whatever was done last is the likeliest cause,
+    /// so it's the one at the top to untick.
+    private func stepList(_ steps: [DraftHistory.Step]) -> some View {
+        let newestFirst = Array(steps.enumerated().reversed())
+        let shown = showsAllSteps ? newestFirst : Array(newestFirst.prefix(Self.recentCount))
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("If something you did last made it quit, untick it and restore the rest.")
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 4)
+            ForEach(shown, id: \.offset) { index, step in
+                checkRow(
+                    title: step.label,
+                    detail: step.tools.first.map { "\($0.group.displayName) · \(step.date.formatted(.relative(presentation: .named)))" }
+                        ?? step.date.formatted(.relative(presentation: .named)),
+                    included: !model.recoveryExcludedSteps.contains(index),
+                    id: "safeOpen.step.\(steps.count - 1 - index)"
+                ) {
+                    if model.recoveryExcludedSteps.contains(index) {
+                        model.recoveryExcludedSteps.remove(index)
+                    } else {
+                        model.recoveryExcludedSteps.insert(index)
+                    }
+                }
+            }
+            if steps.count > Self.recentCount {
+                Button(showsAllSteps ? "Show recent only" : "Show all \(steps.count) steps") { showsAllSteps.toggle() }
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                    .buttonStyle(.plain)
+                    .frame(minHeight: Theme.minTouch)
+                    .accessibilityIdentifier("safeOpen.showAll")
+            }
+        }
+    }
+
+    /// For an edit recovered without steps (a saved edit, or a draft from an older
+    /// version): the tools it uses, to leave one out.
+    private func toolList(_ tools: [EditTool]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("If one of these made it quit, untick it and restore the rest.")
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 4)
+            ForEach(tools) { tool in
+                checkRow(
+                    title: tool.displayName,
+                    detail: tool.group.tools.count > 1 ? tool.group.displayName : nil,
+                    included: !model.recoveryExcludedTools.contains(tool),
+                    id: "safeOpen.tool.\(tool.rawValue)"
+                ) {
+                    if model.recoveryExcludedTools.contains(tool) {
+                        model.recoveryExcludedTools.remove(tool)
+                    } else {
+                        model.recoveryExcludedTools.insert(tool)
+                    }
+                }
+            }
+        }
+    }
+
+    private func checkRow(title: String, detail: String?, included: Bool, id: String, toggle: @escaping () -> Void) -> some View {
+        Button(action: toggle) {
+            HStack(spacing: 10) {
+                Image(systemName: included ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(included ? Theme.accent : Theme.textSecondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.subheadline)
+                        .foregroundStyle(included ? Theme.textPrimary : Theme.textSecondary)
+                        .strikethrough(!included, color: Theme.textSecondary)
+                        .lineLimit(2)
+                    if let detail {
+                        Text(detail).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: Theme.minTouch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(included ? .isSelected : [])
+        .accessibilityHint(included ? "Restored. Tap to leave it out." : "Left out. Tap to restore it.")
+        .accessibilityIdentifier(id)
     }
 
     private var discardButton: some View {

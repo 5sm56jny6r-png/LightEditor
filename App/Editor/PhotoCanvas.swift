@@ -87,6 +87,8 @@ struct PhotoCanvas: View {
                 if model.isCropping, model.phase == .ready {
                     if model.editingCorners {
                         CornersOverlay(model: model, viewSize: proxy.size)
+                    } else if model.drawsLevelLine {
+                        LevelLineOverlay(model: model, viewSize: proxy.size)
                     } else {
                         CropOverlay(model: model, viewSize: proxy.size)
                     }
@@ -300,6 +302,11 @@ struct PhotoCanvas: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(10)
                     .padding(.trailing, Theme.minTouch + 8)
+            } else if model.drawsLevelLine {
+                LevelLineBar(model: model)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(10)
+                    .padding(.trailing, Theme.minTouch + 8)
             } else if !model.badge.isEmpty && showsInfoOverlays {
                 Text(model.badge)
                     .font(.caption2.weight(.medium))
@@ -356,7 +363,7 @@ struct PhotoCanvas: View {
     /// painting with one finger and zooming with two itself (`CanvasInput`).
     private var paintsOnCanvas: Bool {
         #if os(iOS)
-        if model.picksTone { return true }
+        if model.picksTone || model.drawsLevelLine { return true }
         #endif
         return model.isRetouching || model.maskToolPaints
     }

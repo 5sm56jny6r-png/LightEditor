@@ -24,16 +24,21 @@ final class InterruptionTests: XCTestCase {
     }
 
     private var exposure: XCUIElement { element("slider.light.exposure") }
+    private var contrast: XCUIElement { element("slider.light.contrast") }
 
     /// Drags exposure up and returns the value it shows.
-    private func raiseExposure() -> String? {
-        XCTAssertTrue(exposure.waitForExistence(timeout: 5), "no exposure slider")
-        let start = exposure.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.1, thenDragTo: exposure.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)),
+    private func raiseExposure() -> String? { raise(exposure) }
+
+    /// Drags a slider up and returns the value it shows.
+    private func raise(_ slider: XCUIElement) -> String? {
+        XCTAssertTrue(slider.waitForExistence(timeout: 5), "no \(slider.identifier) slider")
+        let before = slider.value as? String
+        let start = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)),
                     withVelocity: .slow, thenHoldForDuration: 0.1)
         pause(1)
-        let value = exposure.value as? String
-        XCTAssertNotEqual(value, "0.00", "the drag didn't change exposure")
+        let value = slider.value as? String
+        XCTAssertNotEqual(value, before, "the drag didn't change \(slider.identifier)")
         return value
     }
 
@@ -107,6 +112,34 @@ final class InterruptionTests: XCTestCase {
         XCTAssertTrue(exposure.waitForExistence(timeout: 10))
         XCTAssertFalse(element("safeOpen.banner").exists, "discarded photo should open normally")
         XCTAssertEqual(exposure.value as? String, "0.00")
+    }
+
+    /// Recovering from a crash can leave out the last thing done (the likeliest cause)
+    /// and bring back everything before it, with its undo step.
+    func testRestoringAfterACrashCanLeaveOutTheLastStep() throws {
+        launch(reset: true)
+        let exposureValue = raiseExposure()
+        XCTAssertTrue(contrast.waitForExistence(timeout: 5), "no contrast slider")
+        let contrastBefore = contrast.value as? String
+        _ = raise(contrast)
+        pause(2)
+        app.terminate()
+
+        launch(reset: false)
+        XCTAssertTrue(element("safeOpen.banner").waitForExistence(timeout: 10), "expected safe-open banner after foreground crash")
+        let newest = element("safeOpen.step.0")
+        XCTAssertTrue(newest.waitForExistence(timeout: 5), "the banner should list the recovered steps, newest first")
+        XCTAssertTrue(element("safeOpen.step.1").exists, "both changes should be listed")
+        newest.tap()
+        let restore = element("safeOpen.restore")
+        XCTAssertEqual(restore.label, "Restore the rest")
+        restore.tap()
+        pause(1)
+        XCTAssertFalse(element("safeOpen.banner").exists)
+        XCTAssertEqual(exposure.value as? String, exposureValue, "the earlier change should come back")
+        XCTAssertEqual(contrast.value as? String, contrastBefore, "the unticked change should stay out")
+        let undo = element("editor.undo").exists ? element("editor.undo") : element("toolbar.undo")
+        XCTAssertTrue(undo.exists && undo.isEnabled, "the restored change should be undoable")
     }
 
     /// A memory warning frees caches, not edits: the photo still shows, the edit

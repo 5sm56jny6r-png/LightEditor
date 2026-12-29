@@ -56,6 +56,13 @@ final class EditorModel: Identifiable {
     struct SafeOpenRecovery: Equatable {
         var stored: Recipe?
         var draft: Recipe?
+        /// The draft's recent undo steps, oldest first, when it was saved with them.
+        var history: DraftHistory?
+
+        /// What can be left out when restoring: the draft's steps when it has them, so
+        /// the last few can be dropped; otherwise the tools the edit uses.
+        var steps: [DraftHistory.Step] { draft != nil ? history?.steps ?? [] : [] }
+        var tools: [EditTool] { steps.isEmpty ? (draft ?? stored)?.editedTools ?? [] : [] }
     }
 
     private(set) var session: EditingSession?
@@ -65,7 +72,13 @@ final class EditorModel: Identifiable {
     private(set) var isRedecoding = false
     private(set) var foreignEdit: String?
     /// Non-nil when the photo opened in safe mode after a previous foreground crash.
-    private(set) var safeOpenRecovery: SafeOpenRecovery?
+    private(set) var safeOpenRecovery: SafeOpenRecovery? {
+        didSet { if safeOpenRecovery == nil { recoveryExcludedSteps = []; recoveryExcludedTools = [] } }
+    }
+    /// Recovered steps (indexes into `SafeOpenRecovery.steps`) to leave out when restoring.
+    var recoveryExcludedSteps: Set<Int> = []
+    /// Tools to leave out when restoring an edit recovered without steps.
+    var recoveryExcludedTools: Set<EditTool> = []
     private var storedBaseline: DraftBaseline = .none
 
     private(set) var recipe = Recipe() {
@@ -164,6 +177,21 @@ final class EditorModel: Identifiable {
     /// What the last frame was graded from, to measure the same pixels.
     @ObservationIgnored private(set) var tonePickSource: (image: CIImage, inputs: GradeInputs)?
 
+    // Level by line (EditorModel+LevelLine)
+    /// Placing two points on something level or upright, in Crop. The crop box steps
+    /// aside meanwhile.
+    var isDrawingLevelLine = false {
+        didSet {
+            guard !isDrawingLevelLine else { return }
+            levelLoupe = nil
+            levelLoupeWaiting = nil
+        }
+    }
+    /// The photo under the point being placed.
+    var levelLoupe: SendableImage?
+    @ObservationIgnored var levelLoupeTask: Task<Void, Never>?
+    @ObservationIgnored var levelLoupeWaiting: (point: NormalizedPoint, pointsWide: CGFloat, span: CGFloat)?
+
     // Masks
     var selectedMaskID: UUID? { didSet { render() } }
     var selectedComponentID: UUID? { didSet { if selectedComponentID != oldValue { isMovingMask = false } } }
@@ -227,7 +255,7 @@ final class EditorModel: Identifiable {
         didSet {
             if isCropping { fullScreen = false; isPickingTone = false }
             if isCropping != oldValue { keepZoomIfSameFrame() }
-            if !isCropping { editingCorners = false; choseFreeCrop = false }
+            if !isCropping { editingCorners = false; choseFreeCrop = false; isDrawingLevelLine = false }
             render()
         }
     }
@@ -389,15 +417,19 @@ final class EditorModel: Identifiable {
             // Never auto-apply a legacy (un-baselined) draft over an unreadable stored edit.
             let storedParams = storedRecipe?.params ?? [:]
             let loadedDraft = (Self.canRestoreLegacyDraft(for: session.stored) || RecipeDrafts.shared.baseline(for: asset.id) != nil)
-                ? RecipeDrafts.shared.load(for: asset.id, matching: storedBaseline)
+                ? RecipeDrafts.shared.loadDraft(for: asset.id, matching: storedBaseline)
                 : nil
-            let draftRecipe = (loadedDraft != nil && loadedDraft?.params != storedParams) ? loadedDraft : nil
+            let draftRecipe = (loadedDraft != nil && loadedDraft?.recipe.params != storedParams) ? loadedDraft?.recipe : nil
+            // The draft's undo steps, if they lead to it.
+            let draftHistory = loadedDraft?.history.flatMap { history in
+                draftRecipe.map { history.recipe(stamp: app.clock.now()).params == $0.params } == true ? history : nil
+            }
 
             if needsSafeOpen {
                 let hasStoredEdits = storedRecipe.map { !$0.isIdentity } ?? false
                 let hasDraftEdits = draftRecipe.map { !$0.isIdentity } ?? false
                 if hasStoredEdits || hasDraftEdits {
-                    safeOpenRecovery = SafeOpenRecovery(stored: storedRecipe, draft: draftRecipe)
+                    safeOpenRecovery = SafeOpenRecovery(stored: storedRecipe, draft: draftRecipe, history: draftHistory)
                     savedParams = [:]
                     history = [Step(label: "Opened", recipe: baseRecipe)]
                     historyIndex = 0
@@ -421,8 +453,14 @@ final class EditorModel: Identifiable {
             if !start.isIdentity {
                 CrashGuard.shared.beginEditing(assetID: asset.id)
             }
-            history = [Step(label: "Opened", recipe: start)]
-            historyIndex = 0
+            // A restored draft brings its undo steps back too.
+            if draftRecipe != nil, let draftHistory {
+                history = Self.steps(draftHistory.cumulative(stamp: app.clock.now()))
+                history[history.count - 1].recipe = start
+            } else {
+                history = [Step(label: "Opened", recipe: start)]
+            }
+            historyIndex = history.count - 1
             recipe = start
             phase = .decoding
             finishPendingCopy()
@@ -441,9 +479,21 @@ final class EditorModel: Identifiable {
 
     /// Re-applies the stored edit / draft after opening in safe mode, arming the
     /// crash guard synchronously beforehand so a repeat crash returns to safe mode.
+    /// Steps or tools unticked in the banner are left out, so whatever made the app
+    /// quit can stay behind while the rest comes back, undo history included.
     func restoreSafeOpenEdits() {
         guard let recovery = safeOpenRecovery else { return }
-        let restored = recovery.draft ?? recovery.stored ?? recipe
+        let stamp = app.clock.now()
+        var steps = [Step(label: "Opened", recipe: recovery.draft ?? recovery.stored ?? recipe)]
+        if let history = recovery.history, !recovery.steps.isEmpty {
+            steps = Self.steps(history.cumulative(excluding: recoveryExcludedSteps, stamp: stamp))
+            // With every step, exactly the draft (stamps and all).
+            if recoveryExcludedSteps.isEmpty, let draft = recovery.draft { steps[steps.count - 1].recipe = draft }
+        } else if !recoveryExcludedTools.isEmpty {
+            steps = [Step(label: "Opened", recipe: steps[0].recipe.removing(recoveryExcludedTools, stamp: stamp))]
+        }
+        let left = recoveryExcludedSteps.count + recoveryExcludedTools.count
+        let restored = steps[steps.count - 1].recipe
         safeOpenRecovery = nil
         CrashGuard.shared.resolveSafeOpen(for: asset.id)
         CrashGuard.shared.clearPreviewCrash(for: asset.id)
@@ -452,9 +502,10 @@ final class EditorModel: Identifiable {
         }
         savedParams = recovery.stored?.params ?? [:]
         clearPresetPreview()
-        history = [Step(label: "Opened", recipe: restored)]
-        historyIndex = 0
+        history = steps
+        historyIndex = steps.count - 1
         recipe = restored
+        if left > 0 { app.showToast(left == 1 ? "Restored without 1 change" : "Restored without \(left) changes") }
         computeMissingAIMasks()
         computeMissingInpaints()
         scheduleRedecodeIfNeeded()
@@ -1283,17 +1334,26 @@ final class EditorModel: Identifiable {
         saveDraft()
     }
 
-    /// Keeps unsaved edits on disk, so a crash or a killed app doesn't lose them.
+    /// Keeps unsaved edits on disk, so a crash or a killed app doesn't lose them,
+    /// with the undo steps up to now, so recovering from a crash can leave the last
+    /// ones out (redo steps aren't kept).
     private func saveDraft() {
         let recipe = self.recipe, saved = self.savedParams, baseline = self.storedBaseline, id = asset.id, previous = draftWrite
+        var steps = history.prefix(historyIndex + 1).suffix(DraftHistory.limit + 1).map { (label: $0.label, date: $0.date, recipe: $0.recipe) }
+        if let last = steps.last, last.recipe.params != recipe.params { steps.append((label: "Change", date: Date(), recipe: recipe)) }
         draftWrite = Task.detached(priority: .utility) {
             await previous?.value  // In order, so an older write never lands last.
             if recipe.params == saved {
                 RecipeDrafts.shared.clear(for: id)
             } else {
-                RecipeDrafts.shared.save(recipe, for: id, baseline: baseline)
+                RecipeDrafts.shared.save(recipe, for: id, baseline: baseline, history: DraftHistory(steps))
             }
         }
+    }
+
+    /// An undo history from recovered steps.
+    private static func steps(_ recipes: [(label: String, date: Date, recipe: Recipe)]) -> [Step] {
+        recipes.map { Step(label: $0.label, recipe: $0.recipe, date: $0.date) }
     }
 
     func undo() {

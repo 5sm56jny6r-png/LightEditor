@@ -112,12 +112,23 @@ struct CropTools: View {
                         .disabled(model.isLeveling)
                         .accessibilityHint("Levels the photo from the camera's level, or Apple's horizon detection")
                         .accessibilityIdentifier("straighten.auto")
+                        // Two points on the photo along something level or upright.
+                        let lineButton = Button { model.toggleLevelLine() } label: {
+                            Label("Line", systemImage: "line.diagonal")
+                        }
+                        .buttonStyle(PillButtonStyle(selected: model.isDrawingLevelLine))
+                        .fixedSize()
+                        .accessibilityLabel("Level by line")
+                        .accessibilityHint("Place two points on the photo along something that should be level or upright")
+                        .accessibilityAddTraits(model.isDrawingLevelLine ? .isSelected : [])
+                        .accessibilityIdentifier("straighten.line")
                         let angle = Text(String(format: "%.1f°", model.crop.angle)).valueStyle().fixedSize()
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
                                 Text("Straighten").foregroundStyle(Theme.textPrimary).fixedSize()
                                 if let method = model.crop.auto?.method { straightenBadge(method.displayName) }
                                 Spacer(minLength: 4)
+                                lineButton
                                 autoButton
                                 angle
                             }
@@ -129,6 +140,7 @@ struct CropTools: View {
                                 }
                                 HStack(spacing: 8) {
                                     if let method = model.crop.auto?.method { straightenBadge(method.displayName) }
+                                    lineButton
                                     autoButton
                                 }
                             }

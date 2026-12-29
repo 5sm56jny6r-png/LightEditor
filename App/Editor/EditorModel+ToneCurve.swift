@@ -62,25 +62,27 @@ extension EditorModel {
                              y: input.extent.minY + (1 - point.y) * layout.canvas.height - layout.photo.minY)
         // About a fingertip's center on screen, so it samples what looks like one tone.
         let side = Int((layout.canvas.width / pointsWide * 6).rounded())
-        let extent = shown.extent
-        let magnified = loupeSpan.map { span -> CGRect in
-            let size = span / pointsWide * extent.width
-            return CGRect(x: extent.minX + point.x * extent.width - size / 2,
-                          y: extent.minY + (1 - point.y) * extent.height - size / 2, width: size, height: size)
-        }
         let inputImage = UncheckedImage(input), shownImage = UncheckedImage(shown)
         let (sample, loupe) = await Task.detached(priority: .userInitiated) { () -> (ToneCurveSample?, SendableImage?) in
             let sample = ToneCurveSample.measure(inputImage.image, around: center, side: max(side, 3))
-            let loupe = magnified.flatMap {
-                RenderContext.shared.createCGImage(PreviewRenderer.limitedToOutputRange(shownImage.image), from: $0,
-                                                   format: .RGBA8, colorSpace: RenderContext.displayP3)
-            }
+            let loupe = loupeSpan.flatMap { Self.loupeImage(shownImage.image, at: point, pointsWide: pointsWide, span: $0) }
             return (sample, loupe.map(SendableImage.init))
         }.value
         guard isPickingTone else { return }
         // Off the photo (on its border, or past a straightened edge) the last pick stays.
         if let sample { tonePick = TonePick(position: point, sample: sample) }
         if let loupe { toneLoupe = loupe }
+    }
+
+    /// The photo as shown around `point`, magnified for a loupe `span` points across
+    /// when the photo is `pointsWide` points wide on screen.
+    nonisolated static func loupeImage(_ shown: CIImage, at point: NormalizedPoint, pointsWide: CGFloat, span: CGFloat) -> CGImage? {
+        let extent = shown.extent
+        let size = span / pointsWide * extent.width
+        let rect = CGRect(x: extent.minX + point.x * extent.width - size / 2,
+                          y: extent.minY + (1 - point.y) * extent.height - size / 2, width: size, height: size)
+        return RenderContext.shared.createCGImage(PreviewRenderer.limitedToOutputRange(shown), from: rect,
+                                                  format: .RGBA8, colorSpace: RenderContext.displayP3)
     }
 
     // MARK: Adjusting the picked tone
