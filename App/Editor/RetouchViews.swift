@@ -227,13 +227,14 @@ struct RetouchCanvasOverlay: View {
 
     /// The oval around a spot, or around its source with an offset.
     private func outline(_ spot: RetouchSpot, offset: NormalizedPoint = NormalizedPoint(x: 0, y: 0)) -> Path {
-        let bounds = spot.bounds, center = Self.center(of: spot)
+        let bounds = spot.bounds(aspect: model.originalAspect), center = Self.center(of: spot)
         return Path(photo.ellipse(center: NormalizedPoint(x: center.x + offset.x, y: center.y + offset.y),
                                   radiusX: bounds.width / 2, radiusY: bounds.height / 2))
     }
 
     private static func center(of spot: RetouchSpot) -> NormalizedPoint {
-        let bounds = spot.bounds
+        // The brush reaches as far each way, so the center doesn't depend on the photo's shape.
+        let bounds = spot.bounds(aspect: 1)
         return NormalizedPoint(x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2)
     }
 
@@ -332,7 +333,7 @@ struct RetouchCanvasOverlay: View {
     private func selectSpot(at point: CGPoint) -> Bool {
         let tapped = photo.touched(point)
         guard let hit = model.retouches.last(where: { spot in
-            let b = spot.bounds
+            let b = spot.bounds(aspect: model.originalAspect)
             return tapped.x >= b.x && tapped.x <= b.x + b.width && tapped.y >= b.y && tapped.y <= b.y + b.height
         }) else { return false }
         model.cancelRetouchStroke()

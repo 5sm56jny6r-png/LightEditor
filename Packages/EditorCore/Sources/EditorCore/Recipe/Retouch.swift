@@ -87,15 +87,20 @@ public struct RetouchSpot: Codable, Sendable, Hashable, Identifiable {
 
     public var key: ParamKey { ParamKey.retouch(id) }
 
-    /// The painted area's bounding box, including the brush radius (normalized).
-    public var bounds: NormalizedRect {
+    /// The painted area's bounding box, including the brush radius (normalized), on
+    /// an original `aspect` (width / height) wide. A brush's radius is a fraction of the
+    /// long edge, so it spans more of the short side's normalized range.
+    public func bounds(aspect: Double) -> NormalizedRect {
+        let aspect = aspect > 0 && aspect.isFinite ? aspect : 1
+        let reach = (x: aspect >= 1 ? 1 : 1 / aspect, y: aspect >= 1 ? aspect : 1)
         var minX = 1.0, minY = 1.0, maxX = 0.0, maxY = 0.0
         for stroke in strokes {
+            let rx = stroke.radius * reach.x, ry = stroke.radius * reach.y
             for point in stroke.points {
-                minX = min(minX, point.x - stroke.radius)
-                minY = min(minY, point.y - stroke.radius)
-                maxX = max(maxX, point.x + stroke.radius)
-                maxY = max(maxY, point.y + stroke.radius)
+                minX = min(minX, point.x - rx)
+                minY = min(minY, point.y - ry)
+                maxX = max(maxX, point.x + rx)
+                maxY = max(maxY, point.y + ry)
             }
         }
         guard maxX > minX, maxY > minY else { return NormalizedRect(x: 0, y: 0, width: 0, height: 0) }

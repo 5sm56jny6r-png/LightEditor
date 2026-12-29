@@ -52,7 +52,7 @@ extension EditorModel {
                   decoded.image.transformed(by: CGAffineTransform(scaleX: 512 / decoded.size.width, y: 512 / decoded.size.width)),
                   from: CGRect(x: 0, y: 0, width: 512, height: (512 * decoded.size.height / decoded.size.width).rounded(.down)),
                   format: .RGBA8, colorSpace: RenderContext.sRGB)
-        else { return NormalizedPoint(x: spot.bounds.width * 1.4, y: 0) }
+        else { return NormalizedPoint(x: spot.bounds(aspect: originalAspect).width * 1.4, y: 0) }
         return RetouchRenderer.autoSource(for: spot, in: image)
     }
 

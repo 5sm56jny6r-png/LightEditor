@@ -54,9 +54,38 @@ func halves(_ left: (Double, Double, Double), _ right: (Double, Double, Double))
 
     @Test func boundsCoverTheBrush() {
         let spot = RetouchSpot(order: 1, kind: .remove, strokes: [BrushStroke(points: [NormalizedPoint(x: 0.2, y: 0.3), NormalizedPoint(x: 0.4, y: 0.35)], radius: 0.05)])
-        let b = spot.bounds
-        #expect(abs(b.x - 0.15) < 1e-9 && abs(b.y - 0.25) < 1e-9)
-        #expect(abs(b.width - 0.3) < 1e-9 && abs(b.height - 0.15) < 1e-9)
+        // On a 2:1 photo the radius, a fraction of the long edge, is twice as much of the height.
+        let b = spot.bounds(aspect: 2)
+        #expect(abs(b.x - 0.15) < 1e-9 && abs(b.y - 0.2) < 1e-9)
+        #expect(abs(b.width - 0.3) < 1e-9 && abs(b.height - 0.25) < 1e-9)
+        let portrait = spot.bounds(aspect: 0.5)
+        #expect(abs(portrait.x - 0.1) < 1e-9 && abs(portrait.width - 0.4) < 1e-9 && abs(portrait.height - 0.15) < 1e-9)
+    }
+
+    /// The box is what the brush really paints, on a photo of any shape: the editor
+    /// draws a spot's outline from it, taps select a spot inside it, and the automatic
+    /// source must stay clear of it.
+    @Test(arguments: [CGSize(width: 300, height: 150), CGSize(width: 150, height: 300)])
+    func boundsHoldWhatTheBrushPaints(size: CGSize) {
+        let strokes = [BrushStroke(points: [NormalizedPoint(x: 0.4, y: 0.5), NormalizedPoint(x: 0.5, y: 0.45)], radius: 0.06, feather: 0)]
+        let spot = RetouchSpot(order: 1, kind: .heal, strokes: strokes)
+        let extent = CGRect(origin: .zero, size: size)
+        let painted = pixels(MaskRenderer.componentImage(.brush(strokes: strokes), extent: extent, current: MaskRenderer.black(extent), ai: nil))
+        let width = Int(size.width), height = Int(size.height)
+        var minX = width, maxX = -1, minY = height, maxY = -1
+        for row in 0..<height {
+            for column in 0..<width where painted[row * width + column].x > 0.5 {
+                // The bitmap's first row is the top, as normalized points count.
+                minX = min(minX, column); maxX = max(maxX, column)
+                minY = min(minY, row); maxY = max(maxY, row)
+            }
+        }
+        let b = spot.bounds(aspect: size.width / size.height)
+        let found = (x: Double(minX) / size.width, y: Double(minY) / size.height,
+                     maxX: Double(maxX + 1) / size.width, maxY: Double(maxY + 1) / size.height)
+        let pixel = 1.5 / min(size.width, size.height)
+        #expect(abs(found.x - b.x) < pixel && abs(found.maxX - (b.x + b.width)) < pixel, "\(found) against \(b)")
+        #expect(abs(found.y - b.y) < pixel && abs(found.maxY - (b.y + b.height)) < pixel, "\(found) against \(b)")
         let region = RetouchRenderer.inpaintRegion(for: spot, imageSize: CGSize(width: 2000, height: 1000))
         #expect(region.x <= b.x && region.y <= b.y && region.x + region.width >= b.x + b.width)
         #expect(region.x >= 0 && region.y >= 0 && region.x + region.width <= 1 && region.y + region.height <= 1)

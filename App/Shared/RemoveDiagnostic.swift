@@ -124,7 +124,7 @@ enum RemoveDiagnostic {
                     inputs.inpaints = store
                     for (name, base) in [("preview", preview), ("full", full)] {
                         let image = GradeGraph.apply(recipe, to: base, inputs: inputs)
-                        let e = image.extent, b = recipe.retouches[0].bounds
+                        let e = image.extent, b = recipe.retouches[0].bounds(aspect: e.width / e.height)
                         let rect = CGRect(x: e.minX + (b.x - 0.05) * e.width, y: e.minY + (1 - b.y - b.height - 0.05) * e.height,
                                           width: (b.width + 0.1) * e.width, height: (b.height + 0.1) * e.height).integral
                         let before = RenderContext.background.createCGImage(base, from: rect, format: .RGBA8, colorSpace: RenderContext.sRGB)

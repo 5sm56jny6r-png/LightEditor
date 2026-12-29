@@ -109,12 +109,12 @@ public enum RetouchRenderer {
     public static func autoSource(for spot: RetouchSpot, in image: CGImage) -> NormalizedPoint {
         let width = 256, height = max(Int(256 * Double(image.height) / Double(image.width)), 16)
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let fallback = NormalizedPoint(x: spot.bounds.width * 1.4, y: 0)
+        let target = spot.bounds(aspect: Double(image.width) / Double(max(image.height, 1)))
+        let fallback = NormalizedPoint(x: target.width * 1.4, y: 0)
         guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: RenderContext.sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return fallback }
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
 
-        let target = spot.bounds
         guard target.width > 0 else { return fallback }
         // In analysis pixels (row 0 is the top).
         let tx0 = Int(target.x * Double(width)), ty0 = Int(target.y * Double(height))
@@ -171,8 +171,8 @@ public enum RetouchRenderer {
     /// square in pixels, at least `minimumSide` pixels so the model never
     /// upscales, and inside the frame (normalized).
     public static func inpaintRegion(for spot: RetouchSpot, imageSize: CGSize, minimumSide: CGFloat = 512) -> NormalizedRect {
-        let bounds = spot.bounds
         let w = imageSize.width, h = imageSize.height
+        let bounds = spot.bounds(aspect: w / max(h, 1))
         let side = min(max(max(bounds.width * w, bounds.height * h) * 2.4, minimumSide), min(w, h))
         let centerX = (bounds.x + bounds.width / 2) * w, centerY = (bounds.y + bounds.height / 2) * h
         let x = min(max(centerX - side / 2, 0), w - side), y = min(max(centerY - side / 2, 0), h - side)
