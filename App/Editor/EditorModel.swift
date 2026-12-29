@@ -227,7 +227,7 @@ final class EditorModel: Identifiable {
         didSet {
             if isCropping { fullScreen = false; isPickingTone = false }
             if isCropping != oldValue { keepZoomIfSameFrame() }
-            if !isCropping { editingCorners = false }
+            if !isCropping { editingCorners = false; choseFreeCrop = false }
             render()
         }
     }
@@ -1564,6 +1564,28 @@ final class EditorModel: Identifiable {
     }
 
     func setCropLive(_ geometry: CropGeometry) { setLive(.crop, .crop(geometry)) }
+
+    /// Set when Free is picked in the crop tool, until it closes.
+    var choseFreeCrop = false
+
+    /// The aspect ratio the crop keeps. A photo not cropped yet keeps its original
+    /// shape until Free (or another ratio) is picked, on every platform; a crop made
+    /// before keeps the ratio it was made with, Free included.
+    var effectiveCropAspect: AspectRatio? {
+        if let aspect = crop.aspect { return aspect }
+        if !choseFreeCrop && crop.rect.isFull { return originalCropAspect }
+        return nil
+    }
+
+    /// The original's shape in lowest terms, turned with the photo.
+    var originalCropAspect: AspectRatio {
+        let size = info?.nativeSize ?? CGSize(width: 3, height: 2)
+        func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+        let width = max(Int(size.width), 1), height = max(Int(size.height), 1)
+        let divisor = max(gcd(width, height), 1)
+        let aspect = AspectRatio(width / divisor, height / divisor)
+        return crop.quarterTurns % 2 == 0 ? aspect : AspectRatio(aspect.height, aspect.width)
+    }
 
     /// Turns the photo a quarter turn, counter-clockwise unless `clockwise`: the crop,
     /// perspective and corners turn with it, as one history step.

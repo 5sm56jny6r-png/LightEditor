@@ -65,32 +65,33 @@ struct CropTools: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            chip("Free", selected: model.crop.aspect == nil) { setAspect(nil) }
-                            chip("Original", selected: model.crop.aspect.map { abs($0.value - originalAspect.value) < 0.001 } ?? false) {
+                            let aspect = model.effectiveCropAspect
+                            chip("Free", selected: aspect == nil) { setAspect(nil) }
+                            chip("Original", selected: aspect.map { abs($0.value - originalAspect.value) < 0.001 } ?? false) {
                                 setAspect(originalAspect)
                             }
-                            ForEach(AspectRatio.presets, id: \.self) { aspect in
-                                let oriented = orient(aspect)
-                                chip(aspect == AspectRatio(65, 24) ? "\(oriented) XPan" : oriented.description,
-                                     selected: model.crop.aspect == oriented) { setAspect(oriented) }
+                            ForEach(AspectRatio.presets, id: \.self) { preset in
+                                let oriented = orient(preset)
+                                chip(preset == AspectRatio(65, 24) ? "\(oriented) XPan" : oriented.description,
+                                     selected: aspect == oriented) { setAspect(oriented) }
                             }
                             if let custom = customAspect {
                                 chip(custom.description, selected: true) { customizing = true }
                             }
                             chip("Custom…", selected: false) {
-                                customWidth = model.crop.aspect.map { "\($0.width)" } ?? ""
-                                customHeight = model.crop.aspect.map { "\($0.height)" } ?? ""
+                                customWidth = aspect.map { "\($0.width)" } ?? ""
+                                customHeight = aspect.map { "\($0.height)" } ?? ""
                                 customizing = true
                             }
                             // Swaps the crop between portrait and landscape; Rotate turns the photo.
                             Button {
-                                if let aspect = model.crop.aspect { setAspect(AspectRatio(aspect.height, aspect.width)) }
+                                if let aspect { setAspect(AspectRatio(aspect.height, aspect.width)) }
                             } label: {
-                                Image(systemName: (model.crop.aspect?.value ?? model.frameAspect) < 1 ? "rectangle.landscape.rotate" : "rectangle.portrait.rotate")
+                                Image(systemName: (aspect?.value ?? model.frameAspect) < 1 ? "rectangle.landscape.rotate" : "rectangle.portrait.rotate")
                                     .frame(width: Theme.minTouch, height: Theme.minTouch)
                                     .contentShape(Rectangle())
                             }
-                            .disabled(model.crop.aspect == nil)
+                            .disabled(aspect == nil)
                             .accessibilityLabel("Swap crop orientation")
                             .accessibilityHint("Switches the crop between portrait and landscape")
                             .accessibilityIdentifier("aspect.swap")
@@ -230,20 +231,12 @@ struct CropTools: View {
 
     /// The current aspect when it isn't one of the presets or the original.
     private var customAspect: AspectRatio? {
-        guard let aspect = model.crop.aspect else { return nil }
+        guard let aspect = model.effectiveCropAspect else { return nil }
         let known = AspectRatio.presets.flatMap { [$0, AspectRatio($0.height, $0.width)] } + [originalAspect]
         return known.contains(aspect) ? nil : aspect
     }
 
-    /// The original's shape, turned with the photo.
-    private var originalAspect: AspectRatio {
-        let size = model.info?.nativeSize ?? CGSize(width: 3, height: 2)
-        let divisor = gcd(Int(size.width), Int(size.height))
-        let aspect = AspectRatio(max(Int(size.width) / max(divisor, 1), 1), max(Int(size.height) / max(divisor, 1), 1))
-        return model.crop.quarterTurns % 2 == 0 ? aspect : AspectRatio(aspect.height, aspect.width)
-    }
-
-    private func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+    private var originalAspect: AspectRatio { model.originalCropAspect }
 
     /// Presets match the photo's orientation by default.
     private func orient(_ aspect: AspectRatio) -> AspectRatio {
@@ -252,6 +245,7 @@ struct CropTools: View {
     }
 
     private func setAspect(_ aspect: AspectRatio?) {
+        model.choseFreeCrop = aspect == nil
         var geometry = model.crop
         geometry.aspect = aspect
         if let aspect { geometry.rect = CropMath.centered(aspect: aspect.value, frameAspect: model.frameAspect) }

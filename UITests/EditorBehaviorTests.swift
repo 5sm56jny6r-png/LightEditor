@@ -324,7 +324,7 @@ final class EditorBehaviorTests: XCTestCase {
         XCTAssertEqual(center.frame.midX, canvas.frame.midX, accuracy: 2)
 
         // Crop off the left third or so. The mask's center is then left of the frame's.
-        let crop = element("editor.crop").exists ? element("editor.crop") : app.buttons["Crop"].firstMatch
+        let crop = element("editor.crop").exists ? element("editor.crop") : element("view.crop")
         crop.tap()
         let corner = element("cropHandle.topLeft")
         XCTAssertTrue(corner.waitForExistence(timeout: 5), "no crop handles")
@@ -386,7 +386,7 @@ final class EditorBehaviorTests: XCTestCase {
         app.launch()
         XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120) || waitUntilEnabled("toolbar.export", timeout: 5), "the editor never finished decoding")
         func openCrop() {
-            let crop = element("editor.crop").exists ? element("editor.crop") : app.buttons["Crop"].firstMatch
+            let crop = element("editor.crop").exists ? element("editor.crop") : element("view.crop")
             crop.tap()
             XCTAssertTrue(element("cropHandle.topLeft").waitForExistence(timeout: 5), "no crop box")
             pause(0.5)
@@ -450,7 +450,7 @@ final class EditorBehaviorTests: XCTestCase {
         ]
         app.launch()
         XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120) || waitUntilEnabled("toolbar.export", timeout: 5), "the editor never finished decoding")
-        let crop = element("editor.crop").exists ? element("editor.crop") : app.buttons["Crop"].firstMatch
+        let crop = element("editor.crop").exists ? element("editor.crop") : element("view.crop")
         crop.tap()
         XCTAssertTrue(element("crop.rotate").waitForExistence(timeout: 5), "no Rotate button")
         element("crop.rotate").tap()

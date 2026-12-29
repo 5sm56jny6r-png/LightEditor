@@ -98,7 +98,7 @@ final class ScreenAuditTests: XCTestCase {
         if tap(["mask.create.Radial gradient", "Radial gradient"]) || tapScrollingTools("mask.create.Radial gradient") {
             auditor.capture("mask-radial")
         }
-        if tap(["editor.crop", "Crop"]) {
+        if tap(["editor.crop", "view.crop", "Crop"]) {
             auditor.capture("crop")
             XCTAssertTrue(tapScrollingTools("crop.done"), "couldn't reach the crop tool's Done button")
         }
@@ -247,7 +247,7 @@ final class ScreenAuditTests: XCTestCase {
             auditor.capture("more-menu", audit: false)
             dismissMenu()
         }
-        if tap(["editor.crop", "Crop"]) {
+        if tap(["editor.crop", "view.crop", "Crop"]) {
             auditor.capture("crop")
             XCTAssertTrue(tapScrollingTools("crop.done"), "couldn't reach the crop tool's Done button")
         }

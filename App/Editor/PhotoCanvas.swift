@@ -704,7 +704,10 @@ struct CropOverlay: View {
                 let start = startRect ?? model.crop.rect
                 if startRect == nil { startRect = start }
                 var geometry = model.crop
-                geometry.rect = update(start, drag.translation.width / frame.width, drag.translation.height / frame.height)
+                let rect = update(start, drag.translation.width / frame.width, drag.translation.height / frame.height)
+                // Cropping keeps the ratio shown: Original for a photo not cropped yet.
+                if rect != geometry.rect { geometry.aspect = model.effectiveCropAspect }
+                geometry.rect = rect
                 model.setCropLive(geometry)
             }
             .onEnded { _ in
@@ -714,7 +717,7 @@ struct CropOverlay: View {
     }
 
     private func resize(_ start: NormalizedRect, corner: Corner, dx: Double, dy: Double) -> NormalizedRect {
-        CropMath.resize(start, dragging: corner, dx: dx, dy: dy, aspect: model.crop.aspect?.value, frameAspect: model.frameAspect)
+        CropMath.resize(start, dragging: corner, dx: dx, dy: dy, aspect: model.effectiveCropAspect?.value, frameAspect: model.frameAspect)
     }
 }
 

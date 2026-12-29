@@ -638,6 +638,7 @@ struct EditorMoreMenu: View {
 // MARK: - iPad and Mac
 
 /// The regular-width editor: filmstrip, photo with a view bar, and an inspector.
+/// Crop and Retouch take over the inspector, so the photo keeps its size.
 struct WorkspaceEditorView: View {
     /// Below this the filmstrip, photo and inspector don't fit side by side; see `RootView`.
     static let minimumWidth: CGFloat = 1100
@@ -653,13 +654,16 @@ struct WorkspaceEditorView: View {
     @Environment(\.interfaceTheme) private var interfaceTheme
     @State private var showInspector = true
     @State private var showHistory = false
+    /// The filmstrip can be hidden to give the photo its width (an 11-inch iPad in
+    /// landscape). Remembered across photos and launches.
+    @AppStorage("editor.showsFilmstrip") private var showsFilmstrip = true
 
     var body: some View {
         Group {
             if model.fullScreen {
                 photoColumn
             } else {
-                switch filmstrip {
+                switch showsFilmstrip ? filmstrip : nil {
                 case .vertical:
                     HStack(spacing: 0) {
                         Filmstrip(app: model.app, current: model.asset.id, axis: .vertical, onSelect: onSelect)
@@ -681,12 +685,17 @@ struct WorkspaceEditorView: View {
         }
         .background(Theme.ground)
         .animation(.easeInOut(duration: 0.2), value: model.fullScreen)
+        .animation(.easeInOut(duration: 0.2), value: showsFilmstrip)
         .inspector(isPresented: Binding(
             get: { showInspector && !model.fullScreen },
             set: { if !model.fullScreen { showInspector = $0 } }
         )) {
             EditorInspector(model: model)
                 .inspectorColumnWidth(min: 320, ideal: 340, max: 360)
+        }
+        // Crop and Retouch live in the inspector, so it opens for them.
+        .onChange(of: model.isCropping || model.isRetouching) { _, tool in
+            if tool { showInspector = true }
         }
         .toolbar { toolbar }
         .navigationTitle(model.filename)
@@ -718,22 +727,7 @@ struct WorkspaceEditorView: View {
             PhotoCanvas(model: model)
             if !model.fullScreen {
                 ProgressLine(active: model.isRedecoding || model.phase == .decoding || model.isOpening)
-                if model.isCropping {
-                    // CropTools scrolls its own controls and keeps Reset and Done in view.
-                    CropTools(model: model) { model.isCropping = false }
-                        .padding()
-                        .frame(maxWidth: 640)
-                        .frame(maxHeight: 340)
-                } else if model.isRetouching {
-                    // As tall as its controls (scrolling past 300 pt), and the photo gets
-                    // the rest: a fixed frame here left a gap under the photo.
-                    RetouchTools(model: model, maxControlsHeight: 300) { model.isRetouching = false }
-                        .padding()
-                        .frame(maxWidth: 640)
-                        .layoutPriority(1)
-                } else {
-                    viewBar
-                }
+                viewBar
             }
         }
     }
@@ -755,6 +749,16 @@ struct WorkspaceEditorView: View {
 
     private func viewBarContent(compact: Bool, iconViews: Bool, iconTools: Bool) -> some View {
         HStack(spacing: compact ? 10 : 14) {
+            if let filmstrip {
+                Toggle(isOn: $showsFilmstrip) {
+                    viewBarLabel("Filmstrip", systemImage: filmstrip == .vertical ? "sidebar.leading" : "rectangle.bottomthird.inset.filled", iconOnly: true)
+                }
+                .toggleStyle(.button)
+                .fixedSize()
+                .help(showsFilmstrip ? "Hide the filmstrip, for a bigger photo" : "Show the filmstrip")
+                .accessibilityLabel(showsFilmstrip ? "Hide filmstrip" : "Show filmstrip")
+                .accessibilityIdentifier("view.filmstrip")
+            }
             Picker("Zoom", selection: Binding(
                 get: {
                     switch model.zoom {
@@ -806,19 +810,29 @@ struct WorkspaceEditorView: View {
             .fixedSize()
             .help("The color around the photo, and the interface's")
             .accessibilityIdentifier("view.background")
-            Button { model.isCropping = true } label: {
+            // On while their tools are in the inspector; turning one off is Done.
+            Toggle(isOn: Binding(get: { model.isCropping }, set: { on in
+                if on { model.isRetouching = false }
+                model.isCropping = on
+            })) {
                 viewBarLabel("Crop", systemImage: "crop.rotate", iconOnly: iconTools)
             }
+            .toggleStyle(.button)
             .fixedSize()
             .disabled(model.phase != .ready)
             .help("Crop, straighten, rotate and fix perspective")
-            Button { model.isRetouching = true } label: {
+            .accessibilityIdentifier("view.crop")
+            Toggle(isOn: Binding(get: { model.isRetouching }, set: { on in
+                if on { model.isCropping = false }
+                model.isRetouching = on
+            })) {
                 viewBarLabel("Retouch", systemImage: "bandage", iconOnly: iconTools)
             }
-                .fixedSize()
-                .disabled(model.phase != .ready)
-                .help("Remove, heal or clone spots")
-                .accessibilityIdentifier("view.retouch")
+            .toggleStyle(.button)
+            .fixedSize()
+            .disabled(model.phase != .ready)
+            .help("Remove, heal or clone spots")
+            .accessibilityIdentifier("view.retouch")
             Spacer(minLength: compact ? 4 : 8)
             Button { showHistory.toggle() } label: {
                 viewBarLabel("History · \(max(model.history.count - 1, 0))", systemImage: "clock.arrow.circlepath", iconOnly: iconTools)
@@ -934,12 +948,44 @@ struct WorkspaceEditorView: View {
     }
 }
 
-/// Tab picker, histogram and the active panel.
+/// Tab picker, histogram and the active panel; or the Crop or Retouch tools, which
+/// take it over while they're on (beside the photo, not under it, so it stays big).
 struct EditorInspector: View {
     @Bindable var model: EditorModel
     @Environment(\.interfaceTheme) private var interfaceTheme
 
     var body: some View {
+        if model.isCropping || model.isRetouching {
+            toolPanel
+        } else {
+            tabs
+        }
+    }
+
+    private var toolPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(model.isCropping ? "Crop" : "Retouch")
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .padding([.horizontal, .top])
+                .padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
+            Group {
+                if model.isCropping {
+                    // CropTools scrolls its own controls and keeps Reset and Done in view.
+                    CropTools(model: model) { model.isCropping = false }
+                } else {
+                    RetouchTools(model: model) { model.isRetouching = false }
+                }
+            }
+            .padding([.horizontal, .bottom])
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .background(Theme.panel)
+        .accessibilityIdentifier("inspector.tool")
+    }
+
+    private var tabs: some View {
         VStack(spacing: 0) {
             #if os(macOS)
             InspectorTabStrip(selection: $model.tab)

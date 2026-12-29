@@ -388,7 +388,7 @@ final class FeatureTourTests: XCTestCase {
         ]
         app.launch()
         XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
-        XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("Crop"), "no crop tool")
+        XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("view.crop") || tapIfPresent("Crop"), "no crop tool")
         pause(1)
         let edit = element("corners.edit")
         XCTAssertTrue(reveal(edit, label: "Four corners"), "no Set Corners button")
@@ -713,7 +713,7 @@ final class FeatureTourTests: XCTestCase {
         XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
         pause(1)
         shot("photo-as-shot")
-        XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("Crop"), "no crop tool")
+        XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("view.crop") || tapIfPresent("Crop"), "no crop tool")
         pause(1)
         XCTAssertTrue(tapIfPresent("aspect.Original"), "no Original aspect")
         pause(0.8)
@@ -825,7 +825,7 @@ final class FeatureTourTests: XCTestCase {
         pause(1.5)
         shot("auto-tone-applied")
 
-        XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("Crop"), "no crop tool")
+        XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("view.crop") || tapIfPresent("Crop"), "no crop tool")
         pause(1.2)
         shot("crop-inset-from-the-edges")
         XCTAssertTrue(tapIfPresent("aspect.3:2"), "no 3:2 chip")
