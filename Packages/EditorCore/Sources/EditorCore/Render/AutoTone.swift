@@ -3,86 +3,122 @@ import Foundation
 
 /// One-tap "Auto" for the Light group, from the photo's luminance histogram.
 ///
-/// Deliberately gentle: it centers the exposure, recovers clipped highlights,
-/// opens blocked shadows and sets the white and black points. Users fine-tune
-/// from there.
+/// Deliberately gentle: it centers the exposure, opens blocked shadows and sets the
+/// white and black points, and never takes more of the photo to white than the photo
+/// already has there. Users fine-tune from there.
+///
+/// It measures what the tone stage measures, `v = Y^(1/2.2)` of linear luminance,
+/// past white too, and checks its choices against a copy of the tone stage's math
+/// (`toneOutput`): it used to bin the luma of gamma-encoded channels, which picks
+/// different values, and to brighten photos into clipping.
 public enum AutoTone {
+    /// Histogram bins over `v` from 0 to `range`.
+    static let binCount = 512
+    static let range = 2.0
+
     public static func values(for image: CIImage, context: CIContext = RenderContext.shared) -> [ParamKey: Double] {
-        let bins = lumaHistogram(image, count: 256, context: context)
+        let bins = toneHistogram(image, context: context)
         let total = bins.reduce(0, +)
         guard total > 0 else { return [:] }
+        let centers = bins.indices.map { (Double($0) + 0.5) / Double(bins.count) * range }
 
         func percentile(_ p: Double) -> Double {
             var sum = 0.0
-            for (index, value) in bins.enumerated() {
-                sum += value
-                if sum >= p * total { return (Double(index) + 0.5) / Double(bins.count) }
+            for (center, count) in zip(centers, bins) {
+                sum += count
+                if sum >= p * total { return center }
             }
-            return 1
+            return range
         }
-        func fraction(above v: Double) -> Double {
-            bins.enumerated().filter { (Double($0.offset) + 0.5) / Double(bins.count) > v }.map(\.element).reduce(0, +) / total
+        func fraction(_ include: (Double) -> Bool) -> Double {
+            zip(centers, bins).filter { include($0.0) }.map(\.1).reduce(0, +) / total
         }
-        func fraction(below v: Double) -> Double {
-            bins.enumerated().filter { (Double($0.offset) + 0.5) / Double(bins.count) < v }.map(\.element).reduce(0, +) / total
-        }
+        /// The share of the photo these values take to white.
+        func clipped(_ values: [ParamKey: Double]) -> Double { fraction { toneOutput($0, values) >= 0.995 } }
 
-        // Percentiles are in the gamma-2.2 domain; exposure works in linear light.
-        let median = percentile(0.5)
-        let medianLinear = max(pow(median, 2.2), 1e-4)
         // Only part of the way, and capped: dark scenes like sunsets are often dark
-        // on purpose.
-        var exposure = log2(0.18 / medianLinear) * 0.55
-        exposure = min(max(exposure, -1.5), 1.5)
-        let gain = pow(pow(2, exposure), 1 / 2.2)  // How exposure moves gamma-domain values.
+        // on purpose. Brightening stops where it would clip more than the photo does.
+        let medianLinear = max(pow(percentile(0.5), 2.2), 1e-4)
+        var exposure = min(max(log2(0.18 / medianLinear) * 0.55, -1.5), 1.5)
+        let alreadyClipped = clipped([:])
+        while exposure > 0, clipped([.exposure: exposure]) > alreadyClipped + 0.0005 { exposure = max(exposure - 0.05, 0) }
+        let gain = pow(2, exposure / 2.2)  // How exposure moves v.
 
         var values: [ParamKey: Double] = [:]
         if abs(exposure) >= 0.05 { values[.exposure] = (exposure * 100).rounded() / 100 }
 
-        // Highlights already at the top of the histogram stay clipped whatever the
-        // exposure does, so count them too.
-        let clipped = fraction(above: min(0.97 / gain, 0.985))
-        if clipped > 0.002 { values[.highlights] = -min(70, (clipped * 900).rounded()) }
+        let bright = fraction { $0 * gain > 0.97 }
+        if bright > 0.002 { values[.highlights] = -min(70, (bright * 900).rounded()) }
 
-        let blocked = fraction(below: 0.1 / gain)
+        let blocked = fraction { $0 * gain < 0.1 }
         if blocked > 0.08 { values[.shadows] = min(50, (blocked * 120).rounded()) }
 
         let white = min(percentile(0.995) * gain, 1)
-        let whites = ((0.96 - white) * 150).rounded()
-        if abs(whites) >= 3 { values[.whites] = min(max(whites, -30), 40) }
+        var whites = min(max(((0.96 - white) * 150).rounded(), -30), 40)
+        // Raising the white point stops where it would clip more.
+        let withoutWhites = clipped(values)
+        while whites > 0, clipped(values.merging([.whites: whites]) { $1 }) > withoutWhites + 0.0005 { whites -= 1 }
+        if abs(whites) >= 3 { values[.whites] = whites }
 
         let black = percentile(0.005) * gain
         let blacks = (-(black - 0.03) * 220).rounded()
         if abs(blacks) >= 3 { values[.blacks] = min(max(blacks, -40), 30) }
 
-        let spread = (percentile(0.95) - percentile(0.05)) * gain
+        let spread = (min(percentile(0.95), 1) - percentile(0.05)) * gain
         if spread < 0.55 { values[.contrast] = min(25, ((0.55 - spread) * 80).rounded()) }
         return values
     }
 
-    /// Luma counts in the gamma-encoded domain.
-    static func lumaHistogram(_ image: CIImage, count: Int, context: CIContext) -> [Double] {
+    /// What the tone stage makes of a pixel whose `Y^(1/2.2)` is `v`, with these Light
+    /// values: `Kernels.toneSource`'s math, on the CPU.
+    static func toneOutput(_ v: Double, _ values: [ParamKey: Double]) -> Double {
+        let v = v * pow(2, (values[.exposure] ?? 0) / 2.2)
+        func amount(_ key: ParamKey) -> Double { (values[key] ?? 0) / 100 }
+        func smoothstep(_ low: Double, _ high: Double, _ x: Double) -> Double {
+            let t = min(max((x - low) / (high - low), 0), 1)
+            return t * t * (3 - 2 * t)
+        }
+        func bump(_ low: Double, _ peak: Double, _ high: Double, _ x: Double) -> Double {
+            smoothstep(low, peak, x) * (1 - smoothstep(peak, high, x))
+        }
+        let x = min(max(v, 0), 1)
+        var out = v
+        out += amount(.contrast) * 0.9 * (x - 0.46) * x * (1 - x) * 2
+        out += amount(.blacks) * 0.12 * (1 - smoothstep(0, 0.3, x))
+        out += amount(.shadows) * 0.22 * bump(0, 0.25, 0.65, x)
+        out += amount(.highlights) * 0.22 * bump(0.35, 0.75, 1.05, x)
+        out += amount(.whites) * 0.15 * smoothstep(0.55, 1, x)
+        return max(out, 0)
+    }
+
+    /// Counts of `v = Y^(1/2.2)` from 0 to `range`, in `binCount` bins.
+    static func toneHistogram(_ image: CIImage, context: CIContext) -> [Double] {
         let extent = image.extent
         guard extent.width > 0, extent.height > 0, extent.width.isFinite else { return [] }
         let scale = min(1, 512 / max(extent.width, extent.height))
-        let luma = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-            .applyingFilter("CILinearToSRGBToneCurve")
+        let toneMeasure = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
             .applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0),
                 "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0),
                 "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0),
             ])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1000, y: 1000, z: 1000, w: 1),
+            ])
+            .applyingFilter("CIGammaAdjust", parameters: ["inputPower": 1 / 2.2])
+            .applyingFilter("CIColorMatrix", parameters: ["inputRVector": CIVector(x: 1 / range, y: 0, z: 0, w: 0)])
         guard let filter = CIFilter(name: "CIAreaHistogram") else { return [] }
-        filter.setValue(luma, forKey: kCIInputImageKey)
-        filter.setValue(CIVector(cgRect: luma.extent), forKey: kCIInputExtentKey)
-        filter.setValue(count, forKey: "inputCount")
+        filter.setValue(toneMeasure, forKey: kCIInputImageKey)
+        filter.setValue(CIVector(cgRect: toneMeasure.extent), forKey: kCIInputExtentKey)
+        filter.setValue(binCount, forKey: "inputCount")
         filter.setValue(1, forKey: kCIInputScaleKey)
         guard let output = filter.outputImage else { return [] }
-        var bins = [Float](repeating: 0, count: count * 4)
+        var bins = [Float](repeating: 0, count: binCount * 4)
         bins.withUnsafeMutableBytes { pointer in
-            context.render(output, toBitmap: pointer.baseAddress!, rowBytes: count * 16,
-                           bounds: CGRect(x: 0, y: 0, width: count, height: 1), format: .RGBAf, colorSpace: nil)
+            context.render(output, toBitmap: pointer.baseAddress!, rowBytes: binCount * 16,
+                           bounds: CGRect(x: 0, y: 0, width: binCount, height: 1), format: .RGBAf, colorSpace: nil)
         }
-        return (0..<count).map { Double(bins[$0 * 4]) }
+        return (0..<binCount).map { Double(bins[$0 * 4]) }
     }
 }

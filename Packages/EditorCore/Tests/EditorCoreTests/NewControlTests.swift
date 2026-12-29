@@ -104,9 +104,38 @@ func edgeImage(width: Int = 200, height: Int = 20, dark: Double = 0.05, bright: 
     }
 
     @Test func darkensBrightPhotos() {
-        let values = AutoTone.values(for: edgeImage(width: 256, height: 64, dark: 0.6, bright: 1.2))
+        let image = edgeImage(width: 256, height: 64, dark: 0.6, bright: 1.2)
+        let values = AutoTone.values(for: image)
         #expect((values[.exposure] ?? 0) < 0)
-        #expect((values[.highlights] ?? 0) < 0, "clipped highlights are recovered")
+        var recipe = Recipe()
+        for (key, value) in values { recipe.setScalar(key, value, at: testClock.now()) }
+        let bright = pixel(GradeGraph.tone(image, recipe), x: 200, y: 32).x
+        #expect(bright < 0.99, "clipped highlights are recovered: \(bright) with \(values)")
+    }
+
+    /// Auto's copy of the tone stage's math matches the kernel.
+    @Test func toneOutputMatchesTheToneKernel() {
+        let values: [ParamKey: Double] = [.exposure: 0.4, .contrast: 30, .highlights: -50, .shadows: 40, .whites: 20, .blacks: -25]
+        var recipe = Recipe()
+        for (key, value) in values { recipe.setScalar(key, value, at: testClock.now()) }
+        for v in stride(from: 0.02, through: 1.3, by: 0.06) {
+            let linear = pow(v, 2.2)
+            let out = pixel(GradeGraph.tone(solid(linear, linear, linear, size: 4), recipe), x: 2, y: 2).x
+            let expected = pow(AutoTone.toneOutput(v, values), 2.2)
+            #expect(abs(Double(out) - expected) < 2e-3 * max(expected, 1), "v \(v): kernel \(out), Auto's copy \(expected)")
+        }
+    }
+
+    /// A dark photo with a bright window: brightening the dark part mustn't blow
+    /// out the window, which isn't clipped yet.
+    @Test func neverClipsMoreThanThePhotoDoes() {
+        let image = edgeImage(width: 256, height: 64, dark: 0.004, bright: 0.7)
+        let values = AutoTone.values(for: image)
+        #expect((values[.exposure] ?? 0) >= 0, "\(values)")
+        var recipe = Recipe()
+        for (key, value) in values { recipe.setScalar(key, value, at: testClock.now()) }
+        let window = pixel(GradeGraph.tone(image, recipe), x: 200, y: 32).x
+        #expect(window < 0.98, "the window ends at \(window) with \(values)")
     }
 
     @Test func leavesWellExposedPhotosMostlyAlone() {
