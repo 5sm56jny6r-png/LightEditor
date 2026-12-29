@@ -104,7 +104,7 @@ struct CompactEditorView: View {
         .sheet(isPresented: $model.showSavedImage) { SavedImageSheet(model: model) }
         .sheet(isPresented: $model.showPaste) {
             if let clip = model.app.clipboard {
-                PasteSheet(clip: clip, count: 1) { groups, mode in model.paste(clip, groups: groups, mode: mode) }
+                PasteSheet(clip: clip, count: 1) { tools, mode in model.paste(clip, tools: tools, mode: mode) }
             }
         }
     }
@@ -360,10 +360,7 @@ struct CompactEditorView: View {
         let showTitles = density == .full || density == .compactLabels
         let copyTitle = density == .compactLabels ? "Copy" : "Copy edits"
         return HStack(spacing: 4) {
-            bottomButton(copyTitle, accessibilityLabel: "Copy edits", systemImage: "doc.on.doc", id: "copy", showTitle: showTitles) {
-                model.copyEdits()
-            }
-            .disabled(model.recipe.isIdentity)
+            copyButton(copyTitle, showTitle: showTitles)
             Spacer(minLength: 2)
             bottomButton("Crop", accessibilityLabel: "Crop", systemImage: "crop.rotate", id: "crop", showTitle: showTitles) {
                 model.isCropping = true
@@ -427,31 +424,52 @@ struct CompactEditorView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 2) {
-                Image(systemName: systemImage)
-                    .font(.body)
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                if showTitle {
-                    Text(title)
-                        .font(.caption2)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-            }
-            .padding(.horizontal, showTitle ? (showButtonShapes ? 6 : 2) : 0)
-            .frame(minWidth: Theme.minTouch, minHeight: Theme.minTouch)
-            .contentShape(Rectangle())
+            bottomButtonLabel(title, systemImage: systemImage, showTitle: showTitle)
         }
-        .buttonStyle(ChromeButtonStyle(
-            shapePadding: showTitle
-                ? EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
-                : EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4),
-            cornerRadius: showTitle ? 10 : nil
-        ))
+        .buttonStyle(bottomButtonStyle(showTitle: showTitle))
         .fixedSize()
         .accessibilityLabel(accessibilityLabel)
         .chromeLargeContentViewer(accessibilityLabel, systemImage: systemImage)
         .accessibilityIdentifier("editor.\(id)")
+    }
+
+    /// Copy edits: a tap copies, or says why it can't; press and hold says what it copies.
+    private func copyButton(_ title: String, showTitle: Bool) -> some View {
+        CopyEditsMenu(model: model) {
+            bottomButtonLabel(title, systemImage: "doc.on.doc", showTitle: showTitle)
+        }
+        .menuStyle(.button)
+        .buttonStyle(bottomButtonStyle(showTitle: showTitle))
+        .fixedSize()
+        .accessibilityLabel("Copy edits")
+        .chromeLargeContentViewer("Copy edits", systemImage: "doc.on.doc")
+        .accessibilityIdentifier("editor.copy")
+    }
+
+    private func bottomButtonLabel(_ title: String, systemImage: String, showTitle: Bool) -> some View {
+        VStack(spacing: 2) {
+            Image(systemName: systemImage)
+                .font(.body)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            if showTitle {
+                Text(title)
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, showTitle ? (showButtonShapes ? 6 : 2) : 0)
+        .frame(minWidth: Theme.minTouch, minHeight: Theme.minTouch)
+        .contentShape(Rectangle())
+    }
+
+    private func bottomButtonStyle(showTitle: Bool) -> ChromeButtonStyle {
+        ChromeButtonStyle(
+            shapePadding: showTitle
+                ? EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
+                : EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4),
+            cornerRadius: showTitle ? 10 : nil
+        )
     }
 }
 
@@ -689,7 +707,7 @@ struct WorkspaceEditorView: View {
         .sheet(isPresented: $model.showSavedImage) { SavedImageSheet(model: model).frame(minWidth: 420, minHeight: 460) }
         .sheet(isPresented: $model.showPaste) {
             if let clip = model.app.clipboard {
-                PasteSheet(clip: clip, count: 1) { groups, mode in model.paste(clip, groups: groups, mode: mode) }
+                PasteSheet(clip: clip, count: 1) { tools, mode in model.paste(clip, tools: tools, mode: mode) }
                     .frame(minWidth: 420, minHeight: 480)
             }
         }
@@ -885,10 +903,11 @@ struct WorkspaceEditorView: View {
         }
         #endif
         ToolbarItemGroup(placement: .primaryAction) {
-            Button("Copy Edits", systemImage: "doc.on.doc") { model.copyEdits() }
-                .disabled(model.recipe.isIdentity)
-                .help(model.recipe.isIdentity ? "Copy edits: this photo has none yet" : "Copy this photo's edits, to paste on others (⇧⌘C)")
-                .accessibilityIdentifier("toolbar.copy")
+            CopyEditsMenu(model: model) {
+                Label("Copy Edits", systemImage: "doc.on.doc")
+            }
+            .help("\(model.copyExplanation) (⇧⌘C)")
+            .accessibilityIdentifier("toolbar.copy")
             Button("Paste Edits", systemImage: "doc.on.clipboard") { model.showPaste = true }
                 .disabled(model.app.clipboard == nil)
                 .help(model.app.clipboard == nil ? "Paste edits: copy a photo's edits first" : "Paste the copied edits onto this photo (⇧⌘V)")
@@ -1012,6 +1031,33 @@ struct InspectorTabStrip: View {
     }
 }
 #endif
+
+/// Copy edits. It's never disabled: a tap copies, or says why it can't yet, and
+/// pressing and holding (or the Mac's menu arrow) says what it copies.
+struct CopyEditsMenu<Label: View>: View {
+    let model: EditorModel
+    @ViewBuilder var label: () -> Label
+
+    var body: some View {
+        Menu {
+            Text(model.copyExplanation)
+            Button("Copy Edits", systemImage: "doc.on.doc") { model.copyEdits() }
+                .accessibilityIdentifier("copy.confirm")
+        } label: {
+            label()
+                .opacity(isBlocked ? 0.5 : 1)
+        } primaryAction: {
+            model.copyEdits()
+        }
+        .menuIndicator(.hidden)
+        .accessibilityHint("Press and hold to see what's copied")
+    }
+
+    private var isBlocked: Bool {
+        if case .blocked = model.copyState { return true }
+        return false
+    }
+}
 
 /// Shown when a photo opened in safe mode because a previous launch quit unexpectedly
 /// while it was open. Lets the user restore or discard the edits without touching the

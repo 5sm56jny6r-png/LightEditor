@@ -456,15 +456,19 @@ struct ExportSheet: View {
     }
 }
 
-/// Choose which paste groups to apply, and how.
+/// Chooses what to paste. Its rows come from the edit taxonomy (`PasteGroup` →
+/// `EditTool`), so a new tool shows up here without touching this view: one row per
+/// group, which opens to tick single tools. Each row says what the copied photo
+/// changed in it.
 struct PasteSheet: View {
     let clip: RecipeClip
     let count: Int
     var allowsAdjust = true
-    let onPaste: (Set<PasteGroup>, PasteMode) -> Void
+    let onPaste: (Set<EditTool>, PasteMode) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var groups = PasteGroup.defaultSelection
+    @State private var tools = EditTool.tools(in: PasteGroup.defaultSelection)
     @State private var mode: PasteMode = .set
+    @State private var expanded: Set<PasteGroup> = []
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -483,25 +487,13 @@ struct PasteSheet: View {
                         .accessibilityIdentifier("paste.mode")
                     }
                 } footer: {
-                    if mode == .adjust {
-                        Text("Adds each change relative to its default, e.g. +0.3 EV, on top of every photo's own edits.")
-                    }
+                    Text(mode == .adjust
+                        ? "Adds each change relative to its default, e.g. +0.3 EV, on top of every photo's own edits."
+                        : "Ticked tools the copied photo left alone are reset on the photos you paste to.")
                 }
                 Section {
-                    ForEach(rows, id: \.title) { row in
-                        Toggle(isOn: Binding(
-                            get: { row.groups.isSubset(of: groups) },
-                            set: { on in if on { groups.formUnion(row.groups) } else { groups.subtract(row.groups) } }
-                        )) {
-                            VStack(alignment: .leading) {
-                                Text(row.title)
-                                if let subtitle = row.subtitle {
-                                    Text(subtitle).font(.caption).foregroundStyle(Theme.textSecondary)
-                                }
-                            }
-                        }
-                        .toggleStyle(CheckboxToggleStyle())
-                        .accessibilityIdentifier("paste.group.\(row.title)")
+                    ForEach(PasteGroup.allCases) { group in
+                        groupRow(group)
                     }
                 }
                 .themedListRows()
@@ -509,13 +501,13 @@ struct PasteSheet: View {
             .themedSheetList()
             .safeAreaInset(edge: .bottom) {
                 Button {
-                    onPaste(groups, mode)
+                    onPaste(tools, mode)
                     dismiss()
                 } label: {
                     Text(count == 1 ? "Paste" : "Paste to \(count) photos").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(AccentButtonStyle())
-                .disabled(groups.isEmpty)
+                .disabled(tools.isEmpty)
                 .padding()
                 .accessibilityIdentifier("paste.confirm")
             }
@@ -545,16 +537,116 @@ struct PasteSheet: View {
         #endif
     }
 
-    private var rows: [(title: String, subtitle: String?, groups: Set<PasteGroup>)] {
-        [
-            ("White balance", nil, [.whiteBalance]),
-            ("Light", nil, [.light]),
-            ("Color and grading", nil, [.color, .grade, .effects]),
-            ("Film LUT (.cube)", nil, [.filmLUT]),
-            ("Detail and noise", "Re-decodes, slower", [.detail]),
-            ("Masks", "AI masks re-detect on each photo", [.masks]),
-            ("Crop", "Per photo", [.crop]),
-        ]
+    @ViewBuilder
+    private func groupRow(_ group: PasteGroup) -> some View {
+        let groupTools = group.tools
+        if groupTools.count > 1 {
+            DisclosureGroup(isExpanded: Binding(
+                get: { expanded.contains(group) },
+                set: { if $0 { expanded.insert(group) } else { expanded.remove(group) } }
+            )) {
+                ForEach(groupTools) { tool in
+                    toolRow(tool)
+                }
+            } label: {
+                groupToggle(group, tools: groupTools)
+            }
+            .accessibilityIdentifier("paste.expand.\(group.rawValue)")
+        } else {
+            groupToggle(group, tools: groupTools)
+        }
+    }
+
+    private func groupToggle(_ group: PasteGroup, tools groupTools: [EditTool]) -> some View {
+        let ticked = groupTools.filter(tools.contains).count
+        let state: CheckState = ticked == 0 ? .off : (ticked == groupTools.count ? .on : .mixed)
+        return Button {
+            if state == .on { tools.subtract(groupTools) } else { tools.formUnion(groupTools) }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(group.displayName).foregroundStyle(Theme.textPrimary)
+                    if let detail = detail(for: group, tools: groupTools) {
+                        Text(detail).font(.caption).foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer()
+                CheckMark(state: state)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(state == .on ? .isSelected : [])
+        .accessibilityValue(state == .mixed ? "Some" : "")
+        .accessibilityIdentifier("paste.group.\(group.rawValue)")
+    }
+
+    private func toolRow(_ tool: EditTool) -> some View {
+        Button {
+            if tools.contains(tool) { tools.remove(tool) } else { tools.insert(tool) }
+        } label: {
+            HStack {
+                Text(tool.displayName).foregroundStyle(Theme.textPrimary)
+                if clip.recipe.edits(tool) {
+                    Text("Edited")
+                        .font(.caption2.weight(.medium))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Theme.accentBadgeBackground, in: Capsule())
+                        .foregroundStyle(Theme.accent)
+                }
+                Spacer()
+                CheckMark(state: tools.contains(tool) ? .on : .off)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(tools.contains(tool) ? .isSelected : [])
+        .accessibilityIdentifier("paste.tool.\(tool.rawValue)")
+    }
+
+    /// What the copied photo changed in the group ("Bloom, Halation · 2 masks"), then
+    /// the group's own note ("Re-decodes, slower").
+    private func detail(for group: PasteGroup, tools groupTools: [EditTool]) -> String? {
+        var parts: [String] = []
+        let edited = groupTools.filter(clip.recipe.edits)
+        switch group {
+        case .masks:
+            let masks = clip.recipe.masks.count
+            if masks > 0 { parts.append(masks == 1 ? "1 mask" : "\(masks) masks") }
+        case .retouch:
+            let spots = clip.recipe.retouches.count
+            if spots > 0 { parts.append(spots == 1 ? "1 spot" : "\(spots) spots") }
+        default:
+            if groupTools.count > 1, !edited.isEmpty { parts.append(edited.map(\.displayName).joined(separator: ", ")) }
+        }
+        if edited.isEmpty { parts.append("Not edited") }
+        if let subtitle = group.subtitle { parts.append(subtitle) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// A round checkmark: on, off, or mixed for a group with some of its tools ticked.
+private enum CheckState { case on, off, mixed }
+
+private struct CheckMark: View {
+    let state: CheckState
+
+    private var symbol: String {
+        switch state {
+        case .on: "checkmark.circle.fill"
+        case .mixed: "minus.circle.fill"
+        case .off: "circle"
+        }
+    }
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.title3)
+            .foregroundStyle(state == .off ? Theme.textSecondary : Theme.accent)
+            .accessibilityHidden(true)
     }
 }
 

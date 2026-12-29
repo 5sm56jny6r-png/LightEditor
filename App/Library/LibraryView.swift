@@ -154,8 +154,8 @@ struct LibraryView: View {
         .animation(.default, value: app.toast)
         .sheet(isPresented: $pasting) {
             if let clip = app.clipboard {
-                PasteSheet(clip: clip, count: selection.count) { groups, mode in
-                    app.bulkApply(.paste(clip, groups: groups, mode: mode), to: selectedAssets, label: "Pasting edits to \(selection.count) photos")
+                PasteSheet(clip: clip, count: selection.count) { tools, mode in
+                    app.bulkApply(.pasting(clip, tools: tools, mode: mode), to: selectedAssets, label: "Pasting edits to \(selection.count) photos")
                     endSelection()
                 }
                 .frame(minWidth: isCompactHeight ? nil : 420, minHeight: isCompactHeight ? nil : 480)

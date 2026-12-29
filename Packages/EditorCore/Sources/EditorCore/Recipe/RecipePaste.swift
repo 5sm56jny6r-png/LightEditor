@@ -42,8 +42,20 @@ extension Recipe {
         targetDefaults: PhotoDefaults,
         stamp: HLCStamp
     ) -> Recipe {
+        pasting(clip, tools: EditTool.tools(in: groups), mode: mode, targetDefaults: targetDefaults, stamp: stamp)
+    }
+
+    /// Returns this recipe with the clip's parameters for `tools` pasted on top. In
+    /// `.set` mode a tool the clip leaves at its defaults resets the target's.
+    public func pasting(
+        _ clip: RecipeClip,
+        tools: Set<EditTool>,
+        mode: PasteMode,
+        targetDefaults: PhotoDefaults,
+        stamp: HLCStamp
+    ) -> Recipe {
         var result = self
-        let keys = ParamCatalog.all.filter { groups.contains($0.group) }
+        let keys = ParamCatalog.all.filter { tools.contains($0.tool) }
         for spec in keys {
             let key = spec.key
             var source = clip.recipe[key]
@@ -76,14 +88,14 @@ extension Recipe {
                 }
             }
         }
-        if groups.contains(.masks) {
+        if tools.contains(.masks) {
             // Set replaces the target's masks; Adjust adds the source's on top.
             if mode == .set {
                 for layer in result.masks { result.removeMask(layer.id, at: stamp) }
             }
             for layer in clip.recipe.masks { result.setMask(layer, at: stamp) }
         }
-        if groups.contains(.retouch) {
+        if tools.contains(.retouch) {
             if mode == .set {
                 for spot in result.retouches { result.removeRetouch(spot.id, at: stamp) }
             }

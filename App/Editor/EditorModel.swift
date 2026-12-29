@@ -403,6 +403,7 @@ final class EditorModel: Identifiable {
                     historyIndex = 0
                     recipe = baseRecipe
                     phase = .decoding
+                    finishPendingCopy()
                     hashPhotoID(session.original)
                     await decode(rawStage: baseRecipe.rawStage, initial: true)
                     return
@@ -424,6 +425,7 @@ final class EditorModel: Identifiable {
             historyIndex = 0
             recipe = start
             phase = .decoding
+            finishPendingCopy()
             hashPhotoID(session.original)
             computeMissingAIMasks()
             computeMissingInpaints()
@@ -557,6 +559,7 @@ final class EditorModel: Identifiable {
         placeholder = nil
         renderer.image = nil
         phase = .failed(error.localizedDescription)
+        finishPendingCopy()
     }
 
     /// Clears stale state and local copies, then tries opening the photo again.
@@ -1433,13 +1436,74 @@ final class EditorModel: Identifiable {
 
     // MARK: Copy, paste, presets
 
+    // MARK: Copy
+
+    /// Whether Copy can copy this photo's edits now. The button is never disabled:
+    /// tapping it when it can't says why, and pressing and holding says what it copies.
+    enum CopyState: Equatable {
+        case ready
+        /// The photo is still loading; a copy asked for now happens once its edit is read.
+        case waitingToOpen
+        case blocked(String)
+    }
+
+    var copyState: CopyState {
+        if safeOpenRecovery != nil {
+            return .blocked("LightEditor set this photo's edits aside after it quit unexpectedly. Restore or discard them first.")
+        }
+        if case .failed = phase { return .blocked("The photo didn't open, so its edits couldn't be read.") }
+        if isOpening || info == nil { return .waitingToOpen }
+        return .ready
+    }
+
+    /// What Copy copies, or why it can't: shown when the button is pressed and held.
+    var copyExplanation: String {
+        switch copyState {
+        case .ready:
+            recipe.isIdentity
+                ? "This photo has no edits yet. Copying it and pasting resets the photos you paste to."
+                : "Copies \(recipe.editSummary)."
+        case .waitingToOpen:
+            "The photo is still loading. Copy now, and its edits are copied as soon as they're read."
+        case .blocked(let reason):
+            reason
+        }
+    }
+
+    /// Set when Copy was tapped while the photo was loading.
+    @ObservationIgnored private var pendingCopy = false
+
     func copyEdits() {
-        app.copy(recipe, from: filename, defaults: defaults)
+        switch copyState {
+        case .ready:
+            pendingCopy = false
+            app.copy(recipe, from: filename, defaults: defaults)
+        case .waitingToOpen:
+            pendingCopy = true
+            app.showToast("Copying once the photo has loaded")
+        case .blocked(let reason):
+            app.showToast("Can't copy: \(reason)")
+        }
+    }
+
+    /// Finishes a copy asked for while the photo was loading, once its edit is known.
+    private func finishPendingCopy() {
+        guard pendingCopy else { return }
+        pendingCopy = false
+        if copyState == .ready {
+            app.copy(recipe, from: filename, defaults: defaults)
+        } else if case .blocked(let reason) = copyState {
+            app.showToast("Couldn't copy: \(reason)")
+        }
     }
 
     func paste(_ clip: RecipeClip, groups: Set<PasteGroup>, mode: PasteMode) {
+        paste(clip, tools: EditTool.tools(in: groups), mode: mode)
+    }
+
+    func paste(_ clip: RecipeClip, tools: Set<EditTool>, mode: PasteMode) {
         clearPresetPreview()
-        recipe = recipe.pasting(clip, groups: groups, mode: mode, targetDefaults: defaults, stamp: app.clock.now())
+        recipe = recipe.pasting(clip, tools: tools, mode: mode, targetDefaults: defaults, stamp: app.clock.now())
         pushHistory(label: "Paste from \(clip.sourceName)")
         resolveAutoStraighten()
     }

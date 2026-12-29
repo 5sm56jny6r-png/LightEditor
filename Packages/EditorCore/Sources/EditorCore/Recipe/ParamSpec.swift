@@ -49,13 +49,17 @@ public enum PasteGroup: String, CaseIterable, Sendable, Codable, Identifiable {
         }
     }
 
-    /// Whether the group is ticked by default in the paste sheet. Everything but
-    /// Crop and Retouch, which are specific to one photo, and the border, watermark
-    /// and saved image's size, which aren't part of the look.
     /// Whether presets can carry this group. Border and watermark are output
     /// settings, not part of the look, so they spread by copy and paste only.
     public var belongsInPresets: Bool { self != .finishing }
 
+    /// Whether "Save preset" includes the group. Crop and Detail fit one photo or
+    /// one camera, and the saved image's size isn't a look.
+    public var isSavedInNewPresets: Bool { belongsInPresets && ![.crop, .detail, .photosCopy].contains(self) }
+
+    /// Whether the group is ticked by default in the paste sheet. Everything but
+    /// Crop and Retouch, which are specific to one photo, and the border, watermark
+    /// and saved image's size, which aren't part of the look.
     public var isOnByDefault: Bool { ![.crop, .retouch, .finishing, .photosCopy].contains(self) }
 
     public static var defaultSelection: Set<PasteGroup> {
@@ -65,7 +69,8 @@ public enum PasteGroup: String, CaseIterable, Sendable, Codable, Identifiable {
     public var keys: [ParamKey] { ParamCatalog.all.filter { $0.group == self }.map(\.key) }
 }
 
-/// Static description of one parameter: its range, default and where it lives.
+/// Static description of one parameter: its range, default, tool and where it
+/// applies. Its paste group comes from its tool (see `EditTool`).
 public struct ParamSpec: Sendable, Identifiable {
     public enum Kind: Sendable {
         case scalar(range: ClosedRange<Double>, defaultValue: Double?)
@@ -84,10 +89,19 @@ public struct ParamSpec: Sendable, Identifiable {
     public let key: ParamKey
     public let label: String
     public let kind: Kind
-    public let group: PasteGroup
+    public let tool: EditTool
     public let stage: PipelineStage
 
+    public init(key: ParamKey, label: String, kind: Kind, tool: EditTool, stage: PipelineStage) {
+        self.key = key
+        self.label = label
+        self.kind = kind
+        self.tool = tool
+        self.stage = stage
+    }
+
     public var id: ParamKey { key }
+    public var group: PasteGroup { tool.group }
 
     public var range: ClosedRange<Double>? {
         if case .scalar(let range, _) = kind { return range }
@@ -111,13 +125,17 @@ public struct ParamSpec: Sendable, Identifiable {
     }
 }
 
-/// Every parameter the editor knows about.
+/// Every parameter the editor knows about, each filed under its tool.
 public enum ParamCatalog {
     private static func scalar(
-        _ key: ParamKey, _ label: String, _ group: PasteGroup,
+        _ key: ParamKey, _ label: String, _ tool: EditTool,
         range: ClosedRange<Double> = -100...100, defaultValue: Double? = 0, stage: PipelineStage = .grade
     ) -> ParamSpec {
-        ParamSpec(key: key, label: label, kind: .scalar(range: range, defaultValue: defaultValue), group: group, stage: stage)
+        ParamSpec(key: key, label: label, kind: .scalar(range: range, defaultValue: defaultValue), tool: tool, stage: stage)
+    }
+
+    private static func spec(_ key: ParamKey, _ label: String, _ kind: ParamSpec.Kind, _ tool: EditTool, stage: PipelineStage = .grade) -> ParamSpec {
+        ParamSpec(key: key, label: label, kind: kind, tool: tool, stage: stage)
     }
 
     public static let all: [ParamSpec] = {
@@ -125,94 +143,95 @@ public enum ParamCatalog {
             scalar(.temperature, "Temperature", .whiteBalance, range: 2000...50000, defaultValue: nil),
             scalar(.tint, "Tint", .whiteBalance, range: -150...150, defaultValue: nil),
 
-            scalar(.exposure, "Exposure", .light, range: -5...5),
-            scalar(.contrast, "Contrast", .light),
-            scalar(.highlights, "Highlights", .light),
-            scalar(.shadows, "Shadows", .light),
-            scalar(.whites, "Whites", .light),
-            scalar(.blacks, "Blacks", .light),
-            ParamSpec(key: .toneCurve, label: "Tone curve", kind: .curve, group: .light, stage: .grade),
-            ParamSpec(key: .toneCurve(.red), label: "Red curve", kind: .curve, group: .light, stage: .grade),
-            ParamSpec(key: .toneCurve(.green), label: "Green curve", kind: .curve, group: .light, stage: .grade),
-            ParamSpec(key: .toneCurve(.blue), label: "Blue curve", kind: .curve, group: .light, stage: .grade),
-            ParamSpec(key: .toneCurve(.luma), label: "Luma curve", kind: .curve, group: .light, stage: .grade),
-            scalar(.clarity, "Clarity", .light),
-            scalar(.texture, "Texture", .light),
-            scalar(.dehaze, "Dehaze", .light),
+            scalar(.exposure, "Exposure", .exposure, range: -5...5),
+            scalar(.contrast, "Contrast", .contrast),
+            scalar(.highlights, "Highlights", .highlights),
+            scalar(.shadows, "Shadows", .shadows),
+            scalar(.whites, "Whites", .whites),
+            scalar(.blacks, "Blacks", .blacks),
+            spec(.toneCurve, "Tone curve", .curve, .toneCurve),
+            spec(.toneCurve(.red), "Red curve", .curve, .toneCurve),
+            spec(.toneCurve(.green), "Green curve", .curve, .toneCurve),
+            spec(.toneCurve(.blue), "Blue curve", .curve, .toneCurve),
+            spec(.toneCurve(.luma), "Luma curve", .curve, .toneCurve),
+            scalar(.clarity, "Clarity", .clarity),
+            scalar(.texture, "Texture", .texture),
+            scalar(.dehaze, "Dehaze", .dehaze),
 
-            scalar(.vibrance, "Vibrance", .color),
-            scalar(.saturation, "Saturation", .color),
+            scalar(.vibrance, "Vibrance", .vibrance),
+            scalar(.saturation, "Saturation", .saturation),
         ]
         for band in HueBand.allCases {
             for component in HSLComponent.allCases {
-                specs.append(scalar(.hsl(band, component), "\(band.displayName) \(component.rawValue)", .color))
+                specs.append(scalar(.hsl(band, component), "\(band.displayName) \(component.rawValue)", .colorMixer))
             }
         }
         for range in ToneRange.allCases {
-            specs.append(ParamSpec(key: .gradeWheel(range), label: range.displayName, kind: .point, group: .grade, stage: .grade))
-            specs.append(scalar(.gradeLuminance(range), "\(range.displayName) luminance", .grade))
+            specs.append(spec(.gradeWheel(range), range.displayName, .point, .colorGrading))
+            specs.append(scalar(.gradeLuminance(range), "\(range.displayName) luminance", .colorGrading))
         }
         specs += [
-            scalar(.gradeBlending, "Blending", .grade, range: 0...100, defaultValue: 50),
-            scalar(.gradeBalance, "Balance", .grade),
+            scalar(.gradeBlending, "Blending", .colorGrading, range: 0...100, defaultValue: 50),
+            scalar(.gradeBalance, "Balance", .colorGrading),
 
-            ParamSpec(key: .lut, label: "Film LUT", kind: .lut, group: .filmLUT, stage: .grade),
+            spec(.lut, "Film LUT", .lut, .filmLUT),
 
-            scalar(.bloomAmount, "Bloom", .effects, range: 0...100),
-            scalar(.bloomSize, "Bloom size", .effects, range: 0...100, defaultValue: 50),
-            scalar(.bloomThreshold, "Bloom threshold", .effects, range: 0...100, defaultValue: 75),
-            scalar(.halationAmount, "Halation", .effects, range: 0...100),
-            scalar(.halationSize, "Halation size", .effects, range: 0...100, defaultValue: 50),
-            scalar(.softness, "Softness", .effects, range: 0...100),
-            scalar(.vignetteAmount, "Vignette", .effects),
-            scalar(.vignetteMidpoint, "Midpoint", .effects, range: 0...100, defaultValue: 50),
-            scalar(.grainAmount, "Grain", .effects, range: 0...100),
-            scalar(.grainSize, "Grain size", .effects, range: 0...100, defaultValue: 25),
-            scalar(.grainRoughness, "Grain roughness", .effects, range: 0...100),
-            scalar(.grainColor, "Grain color", .effects, range: 0...100),
+            scalar(.bloomAmount, "Bloom", .bloom, range: 0...100),
+            scalar(.bloomSize, "Bloom size", .bloom, range: 0...100, defaultValue: 50),
+            scalar(.bloomThreshold, "Bloom threshold", .bloom, range: 0...100, defaultValue: 75),
+            scalar(.halationAmount, "Halation", .halation, range: 0...100),
+            scalar(.halationSize, "Halation size", .halation, range: 0...100, defaultValue: 50),
+            scalar(.softness, "Softness", .softness, range: 0...100),
+            scalar(.vignetteAmount, "Vignette", .vignette),
+            scalar(.vignetteMidpoint, "Midpoint", .vignette, range: 0...100, defaultValue: 50),
+            scalar(.grainAmount, "Grain", .grain, range: 0...100),
+            scalar(.grainSize, "Grain size", .grain, range: 0...100, defaultValue: 25),
+            scalar(.grainRoughness, "Grain roughness", .grain, range: 0...100),
+            scalar(.grainColor, "Grain color", .grain, range: 0...100),
 
             // Detail defaults come from the RAW decoder for each camera.
-            scalar(.noiseReduction, "Noise reduction", .detail, range: 0...100, defaultValue: nil, stage: .rawDecode),
-            scalar(.colorNoise, "Color noise", .detail, range: 0...100, defaultValue: nil, stage: .rawDecode),
-            scalar(.sharpness, "Sharpness", .detail, range: 0...100, defaultValue: nil, stage: .rawDecode),
-            scalar(.detail, "Detail", .detail, range: 0...100, defaultValue: nil, stage: .rawDecode),
-            scalar(.lensCorrection, "Lens corrections", .detail, range: 0...1, defaultValue: 1, stage: .rawDecode),
-            scalar(.moire, "Moiré reduction", .detail, range: 0...100, defaultValue: 0, stage: .rawDecode),
-            scalar(.lensDistortion, "Distortion", .detail),
-            scalar(.lensFringeRed, "Red/cyan fringe", .detail),
-            scalar(.lensFringeBlue, "Blue/yellow fringe", .detail),
-            scalar(.lensVignette, "Lens vignetting", .detail),
-            scalar(.lensVignetteMidpoint, "Lens vignetting midpoint", .detail, range: 0...100, defaultValue: 50),
+            scalar(.noiseReduction, "Noise reduction", .noiseReduction, range: 0...100, defaultValue: nil, stage: .rawDecode),
+            scalar(.colorNoise, "Color noise", .noiseReduction, range: 0...100, defaultValue: nil, stage: .rawDecode),
+            scalar(.sharpness, "Sharpness", .sharpening, range: 0...100, defaultValue: nil, stage: .rawDecode),
+            scalar(.detail, "Detail", .sharpening, range: 0...100, defaultValue: nil, stage: .rawDecode),
+            scalar(.lensCorrection, "Lens corrections", .lensCorrections, range: 0...1, defaultValue: 1, stage: .rawDecode),
+            scalar(.moire, "Moiré reduction", .moire, range: 0...100, defaultValue: 0, stage: .rawDecode),
+            scalar(.lensDistortion, "Distortion", .lensCorrections),
+            scalar(.lensFringeRed, "Red/cyan fringe", .lensCorrections),
+            scalar(.lensFringeBlue, "Blue/yellow fringe", .lensCorrections),
+            scalar(.lensVignette, "Lens vignetting", .lensCorrections),
+            scalar(.lensVignetteMidpoint, "Lens vignetting midpoint", .lensCorrections, range: 0...100, defaultValue: 50),
 
-            ParamSpec(key: .crop, label: "Crop", kind: .crop, group: .crop, stage: .grade),
-            ParamSpec(key: .perspectiveCorners, label: "Corners", kind: .quad, group: .crop, stage: .grade),
-            scalar(.perspectiveVertical, "Vertical", .crop),
-            scalar(.perspectiveHorizontal, "Horizontal", .crop),
-            scalar(.perspectiveStretchHorizontal, "Horizontal stretch", .crop),
-            scalar(.perspectiveStretchVertical, "Vertical stretch", .crop),
-            scalar(.borderWidth, "Border", .finishing, range: 0...25, stage: .finishing),
-            scalar(.borderBottom, "Extra bottom", .finishing, range: 0...50, stage: .finishing),
-            ParamSpec(key: .borderColor, label: "Border color", kind: .color, group: .finishing, stage: .finishing),
-            ParamSpec(key: .borderCanvas, label: "Canvas", kind: .aspect, group: .finishing, stage: .finishing),
-            ParamSpec(key: .watermark, label: "Watermark", kind: .watermark, group: .finishing, stage: .finishing),
-            scalar(.watermarkSize, "Watermark size", .finishing, range: 1...40, defaultValue: 4, stage: .finishing),
-            scalar(.watermarkOpacity, "Watermark opacity", .finishing, range: 5...100, defaultValue: 80, stage: .finishing),
-            scalar(.watermarkMargin, "Watermark margin", .finishing, range: 0...20, defaultValue: 4, stage: .finishing),
+            spec(.crop, "Crop", .crop, .cropAndStraighten),
+            spec(.perspectiveCorners, "Corners", .quad, .perspective),
+            scalar(.perspectiveVertical, "Vertical", .perspective),
+            scalar(.perspectiveHorizontal, "Horizontal", .perspective),
+            scalar(.perspectiveStretchHorizontal, "Horizontal stretch", .perspective),
+            scalar(.perspectiveStretchVertical, "Vertical stretch", .perspective),
+            scalar(.borderWidth, "Border", .border, range: 0...25, stage: .finishing),
+            scalar(.borderBottom, "Extra bottom", .border, range: 0...50, stage: .finishing),
+            spec(.borderColor, "Border color", .color, .border, stage: .finishing),
+            spec(.borderCanvas, "Canvas", .aspect, .border, stage: .finishing),
+            spec(.watermark, "Watermark", .watermark, .watermark, stage: .finishing),
+            scalar(.watermarkSize, "Watermark size", .watermark, range: 1...40, defaultValue: 4, stage: .finishing),
+            scalar(.watermarkOpacity, "Watermark opacity", .watermark, range: 5...100, defaultValue: 80, stage: .finishing),
+            scalar(.watermarkMargin, "Watermark margin", .watermark, range: 0...20, defaultValue: 4, stage: .finishing),
 
             // Absent means this device's default from Settings (`PhotosCopy.deviceDefault`).
-            scalar(.photosMaxMegapixels, "Maximum size", .photosCopy, range: 0...1000, defaultValue: nil, stage: .output),
-            scalar(.photosQuality, "Quality", .photosCopy, range: PhotosCopy.qualityRange, defaultValue: nil, stage: .output),
+            scalar(.photosMaxMegapixels, "Maximum size", .savedImageSize, range: 0...1000, defaultValue: nil, stage: .output),
+            scalar(.photosQuality, "Quality", .savedImageSize, range: PhotosCopy.qualityRange, defaultValue: nil, stage: .output),
         ]
         return specs
     }()
 
     private static let byKey: [ParamKey: ParamSpec] = Dictionary(uniqueKeysWithValues: all.map { ($0.key, $0) })
 
-    /// The spec for a key. Mask layers (`mask.<id>`) share one dynamic spec.
+    /// The spec for a key. Mask layers (`mask.<id>`) and retouch spots (`retouch.<id>`)
+    /// share one dynamic spec each.
     public static func spec(for key: ParamKey) -> ParamSpec? {
         if let spec = byKey[key] { return spec }
-        if key.isMask { return ParamSpec(key: key, label: "Mask", kind: .mask, group: .masks, stage: .grade) }
-        if key.isRetouch { return ParamSpec(key: key, label: "Retouch", kind: .retouch, group: .retouch, stage: .grade) }
+        if key.isMask { return ParamSpec(key: key, label: "Mask", kind: .mask, tool: .masks, stage: .grade) }
+        if key.isRetouch { return ParamSpec(key: key, label: "Retouch", kind: .retouch, tool: .retouch, stage: .grade) }
         return nil
     }
 

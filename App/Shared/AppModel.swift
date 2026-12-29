@@ -435,7 +435,7 @@ final class AppModel {
 
     func copy(_ recipe: Recipe, from filename: String, defaults: PhotoDefaults) {
         clipboard = RecipeClip(recipe: recipe, sourceName: filename, sourceDefaults: defaults)
-        showToast("Edits copied · Paste on any photo")
+        showToast(recipe.isIdentity ? "Copied: no edits · Pasting resets to the original" : "Edits copied · Paste on any photo")
     }
 
     private func persistClipboard() {
@@ -641,7 +641,7 @@ final class AppModel {
     /// The .cube files a bulk change needs, for renders on another device.
     private func lutFiles(for change: BulkChange) -> [LUTFile] {
         switch change {
-        case .paste(let clip, _, _): clip.recipe.lutFiles(from: lutStore)
+        case .paste(let clip, _, _, _): clip.recipe.lutFiles(from: lutStore)
         case .preset(let preset, _): Recipe().applying(preset, amount: 1, defaults: .generic, stamp: clock.now()).lutFiles(from: lutStore)
         case .values, .cameraLook, .reset: []
         }
