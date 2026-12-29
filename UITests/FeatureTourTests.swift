@@ -862,6 +862,168 @@ final class FeatureTourTests: XCTestCase {
         shot("editor-after-tour")
     }
 
+    /// Straighten by line on an iPhone: Crop opens on Original, Line places two points
+    /// with the loupe above the finger, and the photo turns to make the line level.
+    func testLevelByLine() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        app = UITestConfig.makeApp()
+        app.launchArguments = [
+            "-FixtureLibrary", library.path, "-ResetState", "YES", "-ApplePersistenceIgnoreState", "YES",
+            "-OpenAsset", "DSC04921.ARW",
+        ]
+        app.launch()
+        XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
+        XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("view.crop") || tapIfPresent("Crop"), "no crop tool")
+        pause(1)
+        let original = element("aspect.Original")
+        XCTAssertTrue(original.waitForExistence(timeout: 3), "no Original chip")
+        XCTAssertTrue(original.isSelected, "Crop should open on Original")
+        shot("crop-opens-on-original")
+        levelByLine()
+    }
+
+    /// The iPad held sideways: the filmstrip hides, Crop takes over the inspector
+    /// (opening on Original, with Line), photos open at once from the filmstrip, and
+    /// Copy says what it copies before the paste sheet, which lists every tool. Record
+    /// with `scripts/ui-tour.sh --only testIPadLandscapeEditing --device "iPad Pro 13-inch (M5)" --landscape`.
+    func testIPadLandscapeEditing() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        // A few more RAWs for the filmstrip to flip through.
+        let fixtures = UITestConfig.fixturesFolder
+        try FileManager.default.copyItem(at: fixtures.appending(path: "DSCF2030.raf"), to: library.appending(path: "DSCF2030.raf"))
+        for copy in ["DSC04922.ARW", "DSC04923.ARW"] {
+            try FileManager.default.copyItem(at: fixtures.appending(path: "DSC04921.ARW"), to: library.appending(path: copy))
+        }
+        app = UITestConfig.makeApp()
+        app.launchArguments = [
+            "-FixtureLibrary", library.path, "-ResetState", "YES", "-ApplePersistenceIgnoreState", "YES",
+            "-OpenAssetIndex", "0", "-EditorTab", "effects",
+            "-SetParams", "light.exposure=0.4,effects.bloom.amount=40,effects.halation.amount=30",
+        ]
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        XCTAssertTrue(waitUntilEnabled("toolbar.export", timeout: 120), "the editor never finished decoding")
+        pause(1)
+        shot("ipad-landscape-editor")
+
+        // The filmstrip hides and comes back.
+        XCTAssertTrue(tapIfPresent("view.filmstrip"), "no Filmstrip button")
+        pause(1)
+        XCTAssertFalse(element("filmstrip.1").exists, "the filmstrip didn't hide")
+        shot("filmstrip-hidden")
+
+        // Crop in the inspector, on Original, with Line.
+        XCTAssertTrue(tapIfPresent("view.crop"), "no Crop button in the view bar")
+        pause(1)
+        XCTAssertTrue(element("inspector.tool").waitForExistence(timeout: 3), "Crop didn't take over the inspector")
+        XCTAssertTrue(element("aspect.Original").isSelected, "Crop should open on Original")
+        shot("crop-in-the-inspector")
+        levelByLine()
+        XCTAssertTrue(tapIfPresent("crop.done"), "no Done button")
+        pause(1)
+        XCTAssertTrue(tapIfPresent("view.filmstrip"), "no Filmstrip button")
+        pause(1)
+        shot("filmstrip-back")
+
+        // Copy says what it copies.
+        let copy = element("toolbar.copy")
+        XCTAssertTrue(copy.waitForExistence(timeout: 3), "no Copy button")
+        copy.press(forDuration: 1.2)
+        pause(0.5)
+        shot("copy-explains-what-it-copies")
+        if !tapIfPresent("copy.confirm") {
+            XCTFail("no Copy Edits in the held menu")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            copy.tap()
+        }
+        pause(1)
+
+        // Flip through the filmstrip: each photo shows at once.
+        for index in [1, 2, 1] {
+            XCTAssertTrue(tapIfPresent("filmstrip.\(index)"), "no filmstrip photo \(index)")
+            pause(0.3)
+            shot("filmstrip-photo-\(index)")
+            XCTAssertTrue(waitUntilEnabled("toolbar.export", timeout: 120), "photo \(index) never decoded")
+            pause(0.5)
+        }
+
+        // The paste sheet, with Effects' tools one by one.
+        XCTAssertTrue(tapIfPresent("toolbar.paste"), "no Paste button")
+        XCTAssertTrue(element("paste.confirm").waitForExistence(timeout: 5), "no paste sheet")
+        shot("paste-sheet")
+        let effects = element("paste.expand.effects")
+        if effects.waitForExistence(timeout: 3), !effects.isHittable || effects.frame.maxY > element("paste.confirm").frame.minY {
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+            pause(0.6)
+        }
+        XCTAssertTrue(tapIfPresent("paste.expand.effects"), "Effects doesn't expand")
+        pause(0.8)
+        shot("paste-sheet-effects-tools")
+        XCTAssertTrue(tapIfPresent("paste.tool.halation"), "no Halation row")
+        pause(0.5)
+        shot("paste-sheet-without-halation")
+        XCTAssertTrue(tapIfPresent("paste.confirm"), "no Paste button in the sheet")
+        pause(2)
+        shot("pasted")
+    }
+
+    /// Recovering from a crash without the last step: two changes, a crash, and the
+    /// banner lists them newest first; unticking the last restores only the first.
+    func testCrashRecoverySteps() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        func launch(reset: Bool) {
+            app = UITestConfig.makeApp()
+            app.launchArguments = [
+                "-FixtureLibrary", library.path, "-ApplePersistenceIgnoreState", "YES",
+                "-OpenAsset", "DSC04921.ARW", "-EditorTab", "light",
+            ] + (reset ? ["-ResetState", "YES"] : [])
+            app.launch()
+            XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
+        }
+        launch(reset: true)
+        let exposure = element("slider.light.exposure"), contrast = element("slider.light.contrast")
+        XCTAssertTrue(exposure.waitForExistence(timeout: 5) && contrast.exists, "no Light sliders")
+        drag(exposure, from: 0.5, to: 0.7)
+        drag(contrast, from: 0.5, to: 0.85)
+        shot("two-changes")
+        pause(2)
+        app.terminate()
+
+        launch(reset: false)
+        XCTAssertTrue(element("safeOpen.banner").waitForExistence(timeout: 10), "no safe-open banner")
+        pause(1)
+        shot("safe-open-lists-the-steps")
+        XCTAssertTrue(tapIfPresent("safeOpen.step.0"), "no newest step to untick")
+        pause(0.6)
+        shot("newest-step-unticked")
+        XCTAssertTrue(tapIfPresent("safeOpen.restore"), "no Restore button")
+        pause(1)
+        shot("restored-without-the-last-step")
+    }
+
+    /// In Crop: Line, then two points, each placed with the loupe, then the turn.
+    private func levelByLine() {
+        XCTAssertTrue(tapIfPresent("straighten.line"), "no Line button")
+        pause(0.8)
+        let canvas = element("levelLine.canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 3), "Line didn't take the photo's touches")
+        shot("line-waiting-for-points")
+        // The point lands under the loupe, above the finger.
+        let first = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.62))
+        first.press(forDuration: 0.6, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.64)), withVelocity: .slow, thenHoldForDuration: 1)
+        pause(0.6)
+        shot("first-point-placed")
+        let second = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.58))
+        second.press(forDuration: 0.6, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.54)), withVelocity: .slow, thenHoldForDuration: 1)
+        pause(1)
+        shot("leveled-by-line")
+        XCTAssertFalse(element("levelLine.canvas").exists, "the line didn't finish")
+    }
+
     // MARK: Helpers
 
     /// Recovering from failures: a Detail change whose decode fails leaves the photo

@@ -982,6 +982,8 @@ struct EditorInspector: View {
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .background(Theme.panel)
+        // A container of its own, so its buttons keep their identifiers.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("inspector.tool")
     }
 

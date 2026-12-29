@@ -66,14 +66,14 @@ struct CropTools: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             let aspect = model.effectiveCropAspect
+                            let isOriginal = aspect.map { abs($0.value - originalAspect.value) < 0.001 } ?? false
                             chip("Free", selected: aspect == nil) { setAspect(nil) }
-                            chip("Original", selected: aspect.map { abs($0.value - originalAspect.value) < 0.001 } ?? false) {
-                                setAspect(originalAspect)
-                            }
+                            chip("Original", selected: isOriginal) { setAspect(originalAspect) }
+                            // One chip lit: on a 3:2 photo, Original rather than 3:2 too.
                             ForEach(AspectRatio.presets, id: \.self) { preset in
                                 let oriented = orient(preset)
                                 chip(preset == AspectRatio(65, 24) ? "\(oriented) XPan" : oriented.description,
-                                     selected: aspect == oriented) { setAspect(oriented) }
+                                     selected: aspect == oriented && !isOriginal) { setAspect(oriented) }
                             }
                             if let custom = customAspect {
                                 chip(custom.description, selected: true) { customizing = true }
@@ -278,6 +278,7 @@ struct CropTools: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("aspect.\(title)")
     }
 }
@@ -475,10 +476,6 @@ struct PasteSheet: View {
     @State private var tools = EditTool.tools(in: PasteGroup.defaultSelection)
     @State private var mode: PasteMode = .set
     @State private var expanded: Set<PasteGroup> = []
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    #endif
 
     var body: some View {
         NavigationStack {
@@ -516,6 +513,8 @@ struct PasteSheet: View {
                 .disabled(tools.isEmpty)
                 .padding()
                 .accessibilityIdentifier("paste.confirm")
+                // Rows scroll under the button; a bar keeps them from showing through.
+                .themedBarBackground()
             }
             .navigationTitle(count == 1 ? "Paste edits" : "Paste edits to \(count) photos")
             #if os(iOS)
@@ -524,6 +523,9 @@ struct PasteSheet: View {
             .safeAreaInset(edge: .top) {
                 Text("From \(clip.sourceName) · copied \(clip.copiedAt.formatted(.relative(presentation: .named)))")
                     .font(.caption).foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 4)
+                    .themedBarBackground()
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -533,33 +535,51 @@ struct PasteSheet: View {
         .presentationDetents(detents)
     }
 
-    /// Full height on iPhone: at half height an iPhone SE laid the sheet out taller than
-    /// it showed, hiding the title, Cancel and Paste (found by JourneyTests).
+    /// Full height on iPhone and iPad: at half height an iPhone SE laid the sheet out
+    /// taller than it showed, hiding the title, Cancel and Paste (found by JourneyTests),
+    /// and an iPad held sideways showed five of the twelve groups.
     private var detents: Set<PresentationDetent> {
         #if os(iOS)
-        (sizeClass == .compact || verticalSizeClass == .compact) ? [.large] : [.medium, .large]
+        [.large]
         #else
         [.medium, .large]
         #endif
     }
 
+    /// A group's row, and for a group of several tools a chevron that shows a row
+    /// for each, to paste only some.
     @ViewBuilder
     private func groupRow(_ group: PasteGroup) -> some View {
         let groupTools = group.tools
         if groupTools.count > 1 {
-            DisclosureGroup(isExpanded: Binding(
-                get: { expanded.contains(group) },
-                set: { if $0 { expanded.insert(group) } else { expanded.remove(group) } }
-            )) {
-                ForEach(groupTools) { tool in
-                    toolRow(tool)
-                }
-            } label: {
+            let isExpanded = expanded.contains(group)
+            HStack(spacing: 4) {
                 groupToggle(group, tools: groupTools)
+                Button {
+                    withAnimation(.snappy) {
+                        if isExpanded { expanded.remove(group) } else { expanded.insert(group) }
+                    }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: Theme.minTouch, height: Theme.minTouch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isExpanded ? "Hide \(group.displayName) tools" : "Show \(group.displayName) tools")
+                .accessibilityIdentifier("paste.expand.\(group.rawValue)")
             }
-            .accessibilityIdentifier("paste.expand.\(group.rawValue)")
+            if isExpanded {
+                ForEach(groupTools) { tool in
+                    toolRow(tool).padding(.leading, 20).padding(.trailing, Theme.minTouch + 4)
+                }
+            }
         } else {
+            // Room where the chevron would be, so every row's check lines up.
             groupToggle(group, tools: groupTools)
+                .padding(.trailing, Theme.minTouch + 4)
         }
     }
 
