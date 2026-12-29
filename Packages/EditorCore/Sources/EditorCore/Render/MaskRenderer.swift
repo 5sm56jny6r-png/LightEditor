@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import CoreImage
 import Foundation
@@ -217,7 +218,63 @@ public enum MaskRenderer {
     }
 }
 
-/// Rasterizes brush strokes into a gray mask with Core Graphics, cached by content.
+/// Part of a brush stroke's path (a segment, or one of its points) and the convex
+/// region of pixels it's measured over: the pixels inside `disk` of `from`, if any,
+/// where `normal · p <= limit` for each plane.
+private struct StrokePiece {
+    var from: SIMD2<Float>
+    var along: SIMD2<Float>
+    var disk: Float?
+    var planes: [(normal: SIMD2<Float>, limit: Float)]
+
+    init(from: SIMD2<Float>, along: SIMD2<Float>, disk: Float? = nil, planes: [(normal: SIMD2<Float>, limit: Float)] = []) {
+        self.from = from
+        self.along = along
+        self.disk = disk
+        self.planes = planes
+    }
+
+    /// The rows the region can reach.
+    func rows(outer: Float) -> (Int, Int) {
+        let reach = disk ?? outer + 1
+        let top = min(from.y, from.y + along.y) - reach, bottom = max(from.y, from.y + along.y) + reach
+        return (Int(top.rounded(.down)), Int(bottom.rounded(.up)))
+    }
+
+    /// Where the region crosses the row of pixel centers at `y`, clipped to `low...high`.
+    func span(atRow y: Float, within low: Float, _ high: Float) -> (Float, Float)? {
+        var low = low, high = high
+        if let disk {
+            let dy = y - from.y, half2 = disk * disk - dy * dy
+            guard half2 >= 0 else { return nil }
+            let half = half2.squareRoot()
+            low = max(low, from.x - half)
+            high = min(high, from.x + half)
+        }
+        for (normal, limit) in planes {
+            let rest = limit - normal.y * y
+            if abs(normal.x) < 1e-6 {
+                if rest < 0 { return nil }
+            } else if normal.x > 0 {
+                high = min(high, rest / normal.x)
+            } else {
+                low = max(low, rest / normal.x)
+            }
+        }
+        return low <= high ? (low, high) : nil
+    }
+}
+
+/// Rasterizes brush strokes into a gray mask, cached by content.
+///
+/// A stroke is full strength out to `1 − feather` of its radius from its path, then
+/// fades to nothing at the radius along a smoothstep, at `flow` opacity, painted over
+/// what's below it (or, erasing, taken out of it). The pixels are the linear weights
+/// the layer blends with, in a linear gray image, so Core Image reads them unchanged.
+///
+/// This used to draw a solid core with a Core Graphics shadow for the feather, in
+/// gamma 2.2 gray: read as linear, the edge fell off a cliff from full strength to
+/// 20% partway out, and flow went in twice, so 50% flow painted at 35%.
 enum BrushRasterizer {
     static let longEdge = 1024
     /// Room for every brush mask and retouch spot of a busy photo (8-bit gray, under 1 MB each),
@@ -237,37 +294,16 @@ enum BrushRasterizer {
 
         let width = aspect >= 1 ? longEdge : max(Int(Double(longEdge) * aspect), 1)
         let height = aspect >= 1 ? max(Int(Double(longEdge) / aspect), 1) : longEdge
-        guard let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!, bitmapInfo: CGImageAlphaInfo.none.rawValue
-        ) else { return nil }
-        context.setFillColor(gray: 0, alpha: 1)
-        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        let edge = Double(max(width, height))
+        var coverage = [Float](repeating: 0, count: width * height)
         for stroke in strokes where !stroke.points.isEmpty {
-            let level = stroke.erase ? 0.0 : 1.0
-            let color = CGColor(gray: level, alpha: stroke.flow)
-            let radius = stroke.radius * edge
-            // A solid core plus a blurred shadow gives the feathered edge.
-            let core = max(radius * (1 - stroke.feather * 0.6), 0.5)
-            context.saveGState()
-            context.setShadow(offset: .zero, blur: radius * stroke.feather * 1.2, color: color)
-            context.setStrokeColor(color)
-            context.setFillColor(color)
-            context.setLineWidth(core * 2)
-            context.setLineCap(.round)
-            context.setLineJoin(.round)
-            let points = stroke.points.map { CGPoint(x: $0.x * Double(width), y: (1 - $0.y) * Double(height)) }
-            if points.count == 1 {
-                context.fillEllipse(in: CGRect(x: points[0].x - core, y: points[0].y - core, width: core * 2, height: core * 2))
-            } else {
-                context.beginTransparencyLayer(auxiliaryInfo: nil)
-                context.addLines(between: points)
-                context.strokePath()
-                context.endTransparencyLayer()
-            }
-            context.restoreGState()
+            paint(stroke, into: &coverage, width: width, height: height)
         }
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+            space: CGColorSpace(name: CGColorSpace.linearGray)!, bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ), let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        var pixels = UnsafeMutableBufferPointer(start: data, count: width * height)
+        vDSP.convertElements(of: vDSP.multiply(255, coverage), to: &pixels, rounding: .towardNearestInteger)
         if fillingEnclosed { fillEnclosed(context, width: width, height: height) }
         guard let image = context.makeImage() else { return nil }
         cache.withLock { cache in
@@ -277,6 +313,110 @@ enum BrushRasterizer {
             while cache.order.count > cacheLimit { cache.images[cache.order.removeFirst()] = nil }
         }
         return image
+    }
+
+    /// Paints one stroke into `coverage` (row 0 is the top, as normalized points count).
+    ///
+    /// Every pixel's nearest point on the stroke's path is inside one of its segments,
+    /// at one of its ends, or at a bend; so the distance is measured only over each
+    /// segment's band, each end's half-disk and the wedge outside each bend. That
+    /// visits about the stroke's own area once, however closely its points are
+    /// recorded, which keeps unoptimized debug builds quick enough to paint with.
+    private static func paint(_ stroke: BrushStroke, into coverage: inout [Float], width: Int, height: Int) {
+        let outer = Float(max(stroke.radius * Double(max(width, height)), 0.5))
+        // At least a pixel of fade, so a hard brush's edge is antialiased.
+        let fade = max(outer * Float(min(max(stroke.feather, 0), 1)), 1)
+        let inner = outer - fade
+        let flow = Float(min(max(stroke.flow, 0), 1)), level: Float = stroke.erase ? 0 : 1
+        var path: [SIMD2<Float>] = []
+        for point in stroke.points {
+            let p = SIMD2(Float(point.x) * Float(width), Float(point.y) * Float(height))
+            if let last = path.last, abs(p.x - last.x) < 1e-3, abs(p.y - last.y) < 1e-3 { continue }
+            path.append(p)
+        }
+        guard let first = path.first else { return }
+        let low = path.reduce(first) { SIMD2(min($0.x, $1.x), min($0.y, $1.y)) }
+        let high = path.reduce(first) { SIMD2(max($0.x, $1.x), max($0.y, $1.y)) }
+        let minX = max(Int((low.x - outer).rounded(.down)), 0), maxX = min(Int((high.x + outer).rounded(.up)), width - 1)
+        let minY = max(Int((low.y - outer).rounded(.down)), 0), maxY = min(Int((high.y + outer).rounded(.up)), height - 1)
+        guard minX <= maxX, minY <= maxY else { return }
+        let boxWidth = maxX - minX + 1, boxHeight = maxY - minY + 1
+
+        // The pieces, each a segment (or a point) to measure from over a convex region.
+        var pieces: [StrokePiece] = []
+        let slack: Float = 0.5  // Pieces overlap a little, so no pixel falls between two.
+        func direction(_ i: Int) -> SIMD2<Float> { let d = path[i + 1] - path[i]; return d / (d * d).sum().squareRoot() }
+        if path.count == 1 {
+            pieces.append(StrokePiece(from: first, along: .zero, disk: outer))
+        } else {
+            for i in 0..<(path.count - 1) {
+                let a = path[i], along = path[i + 1] - path[i], u = direction(i), normal = SIMD2(-u.y, u.x)
+                let length = (along * along).sum().squareRoot()
+                pieces.append(StrokePiece(from: a, along: along, planes: [
+                    (-u, -(u * a).sum() + slack), (u, (u * a).sum() + length + slack),
+                    (normal, (normal * a).sum() + outer + slack), (-normal, -(normal * a).sum() + outer + slack),
+                ]))
+            }
+            let start = direction(0), end = direction(path.count - 2), last = path[path.count - 1]
+            pieces.append(StrokePiece(from: first, along: .zero, disk: outer, planes: [(start, (start * first).sum() + slack)]))
+            pieces.append(StrokePiece(from: last, along: .zero, disk: outer, planes: [(-end, -(end * last).sum() + slack)]))
+            for i in stride(from: 1, to: path.count - 1, by: 1) {
+                let incoming = direction(i - 1), outgoing = direction(i), v = path[i]
+                guard (incoming * outgoing).sum() < 0.99999 else { continue }  // Straight on: the bands meet.
+                pieces.append(StrokePiece(from: v, along: .zero, disk: outer, planes: [
+                    (-incoming, -(incoming * v).sum() + slack), (outgoing, (outgoing * v).sum() + slack),
+                ]))
+            }
+        }
+
+        // The squared distance to the path from each pixel's center in the stroke's
+        // box, and each row's span of pixels any piece reached.
+        var nearest = [Float](repeating: .infinity, count: boxWidth * boxHeight)
+        var spanStart = [Int](repeating: Int.max, count: boxHeight), spanEnd = [Int](repeating: -1, count: boxHeight)
+        nearest.withUnsafeMutableBufferPointer { nearest in
+            for piece in pieces {
+                let (top, bottom) = piece.rows(outer: outer)
+                let firstRow = max(top, minY), lastRow = min(bottom, maxY)
+                guard firstRow <= lastRow else { continue }
+                for y in firstRow...lastRow {
+                    let center = Float(y) + 0.5
+                    guard let (from, to) = piece.span(atRow: center, within: Float(minX) + 0.5, Float(maxX) + 0.5) else { continue }
+                    let x0 = max(Int((from - 0.5).rounded(.up)), minX), x1 = min(Int((to - 0.5).rounded(.down)), maxX)
+                    guard x0 <= x1 else { continue }
+                    let ax = piece.from.x, ay = piece.from.y, dx = piece.along.x, dy = piece.along.y
+                    let length2 = dx * dx + dy * dy, py = center - ay, row = (y - minY) * boxWidth - minX
+                    for x in x0...x1 {
+                        let px = Float(x) + 0.5 - ax
+                        var t: Float = 0
+                        if length2 > 0 {
+                            t = (px * dx + py * dy) / length2
+                            if t < 0 { t = 0 } else if t > 1 { t = 1 }
+                        }
+                        let ex = px - dx * t, ey = py - dy * t
+                        let d2 = ex * ex + ey * ey
+                        if d2 < nearest[row + x] { nearest[row + x] = d2 }
+                    }
+                    spanStart[y - minY] = min(spanStart[y - minY], x0)
+                    spanEnd[y - minY] = max(spanEnd[y - minY], x1)
+                }
+            }
+        }
+        let outer2 = outer * outer
+        nearest.withUnsafeBufferPointer { nearest in
+            coverage.withUnsafeMutableBufferPointer { coverage in
+                for y in 0..<boxHeight where spanStart[y] <= spanEnd[y] {
+                    let row = y * boxWidth - minX, target = (minY + y) * width
+                    for x in spanStart[y]...spanEnd[y] {
+                        let d2 = nearest[row + x]
+                        guard d2 < outer2 else { continue }
+                        var t = (d2.squareRoot() - inner) / fade
+                        if t < 0 { t = 0 } else if t > 1 { t = 1 }
+                        let weight = flow * (1 - t * t * (3 - 2 * t))
+                        coverage[target + x] += (level - coverage[target + x]) * weight
+                    }
+                }
+            }
+        }
     }
 
     /// Paints every unpainted pixel the outside can't reach: a flood fill from

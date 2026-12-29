@@ -60,6 +60,31 @@ struct FixedAIMasks: AIMaskProvider {
         }
     }
 
+    /// A brush's feather is full strength to `1 − feather` of its radius, then fades
+    /// smoothly to nothing at the radius, with no step; flow is the strength.
+    @Test func brushFeatherFadesSmoothlyToTheRadius() throws {
+        let stroke = BrushStroke(points: [NormalizedPoint(x: 0.5, y: 0.5)], radius: 0.2, feather: 0.5)
+        let raster = try #require(BrushRasterizer.image([stroke], aspect: 1))
+        let data = try #require(raster.dataProvider?.data) as Data
+        let middle = raster.height / 2
+        // Pixel centers along the middle row, by distance from the dot's center.
+        let profile = (raster.width / 2..<raster.width).map { x in
+            (distance: (Double(x) + 0.5 - Double(raster.width) / 2) / Double(raster.width), value: Double(data[middle * raster.bytesPerRow + x]) / 255)
+        }
+        for (distance, value) in profile {
+            if distance < 0.099 { #expect(value > 0.99, "full strength at \(distance)") }
+            if distance > 0.2 { #expect(value == 0, "nothing past the radius at \(distance)") }
+            if abs(distance - 0.15) < 0.0005 { #expect(abs(value - 0.5) < 0.02, "half way through the fade at \(distance): \(value)") }
+        }
+        let steepest = zip(profile, profile.dropFirst()).map { abs($0.value - $1.value) }.max() ?? 1
+        #expect(steepest < 0.02, "the edge steps by \(steepest) between neighboring pixels")
+
+        var half = stroke
+        half.flow = 0.5
+        let weaker = layer([MaskComponent(shape: .brush(strokes: [half]))])
+        #expect(abs(maskValue(weaker, x: 100, yFromTop: 50) - 0.5) < 0.02, "50% flow paints at half strength")
+    }
+
     @Test func brushPaintsAlongStrokesAndErases() {
         let stroke = BrushStroke(points: [NormalizedPoint(x: 0.1, y: 0.5), NormalizedPoint(x: 0.9, y: 0.5)], radius: 0.05, feather: 0.2)
         let brush = layer([MaskComponent(shape: .brush(strokes: [stroke]))])
