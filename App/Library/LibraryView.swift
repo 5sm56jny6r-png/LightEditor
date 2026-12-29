@@ -133,10 +133,7 @@ struct LibraryView: View {
                 }
             }
             if app.assets.count == 0 {
-                ContentUnavailableView("No photos", systemImage: "photo.on.rectangle", description: Text(app.filesLibrary != nil
-                    ? "Add RAW photos to “\(app.library.displayName)” in the Files app to edit them here."
-                    : "Import RAW photos into \(app.library.displayName) to edit them here."))
-                    .padding(.top, 80)
+                emptyAlbum.padding(.top, 80)
             }
         }
         .background(Theme.ground)
@@ -305,6 +302,34 @@ struct LibraryView: View {
             }
         }
     }
+
+    /// What an empty album says: why it's empty, and how photos get there. Recently
+    /// Edited is empty until a photo is edited, however many RAWs the library has.
+    @ViewBuilder
+    private var emptyAlbum: some View {
+        switch app.album {
+        case .recentlyEdited:
+            ContentUnavailableView("No edited photos yet", systemImage: app.album.systemImage,
+                                   description: Text("Photos you edit in LightEditor show up here."))
+        case .favorites:
+            ContentUnavailableView("No favorites", systemImage: app.album.systemImage,
+                                   description: Text("Photos you mark as favorites in Photos show up here."))
+        case .user(_, let title):
+            ContentUnavailableView("No photos", systemImage: app.album.systemImage,
+                                   description: Text("“\(title)” has no photos LightEditor can open."))
+        case .raw, .recents:
+            ContentUnavailableView(app.album == .raw ? "No RAW photos" : "No photos", systemImage: "photo.on.rectangle",
+                                   description: Text(app.filesLibrary != nil
+                                       ? "Add RAW photos to “\(app.library.displayName)” in \(Self.fileBrowser) to edit them here."
+                                       : "Import RAW photos into \(app.library.displayName) to edit them here."))
+        }
+    }
+
+    #if os(macOS)
+    private static let fileBrowser = "Finder"
+    #else
+    private static let fileBrowser = "the Files app"
+    #endif
 
     @ViewBuilder
     private var albumMenuContent: some View {

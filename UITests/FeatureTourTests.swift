@@ -792,10 +792,10 @@ final class FeatureTourTests: XCTestCase {
         pause(1)
         shot("library")
 
-        // The title is the album menu.
+        // The title is the album menu. A fixture library opens on its RAW album.
         let bar = app.navigationBars.firstMatch
-        let title = bar.identifier
-        let titleMenu = bar.buttons[title].firstMatch
+        let title = "RAW"
+        let titleMenu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         if titleMenu.waitForExistence(timeout: 3) {
             titleMenu.tap()
             pause(0.8)
@@ -805,16 +805,16 @@ final class FeatureTourTests: XCTestCase {
                 recent.tap()
                 pause(1)
                 shot("recently-edited-album")
-                bar.buttons["Recently Edited"].firstMatch.tap()
+                bar.buttons.matching(NSPredicate(format: "label == %@", "Recently Edited")).firstMatch.tap()
                 pause(0.8)
-                app.buttons[title].firstMatch.tap()
+                app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch.tap()
                 pause(1)
             } else {
                 XCTFail("the album menu has no Recently Edited")
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
             }
         } else {
-            XCTFail("the album title isn't a menu")
+            XCTFail("the album title isn't a menu:\n\(bar.debugDescription)")
         }
 
         XCTAssertTrue(tapIfPresent("library.photo.0", timeout: 10), "no photo to open")
@@ -828,12 +828,15 @@ final class FeatureTourTests: XCTestCase {
         XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("Crop"), "no crop tool")
         pause(1.2)
         shot("crop-inset-from-the-edges")
-        XCTAssertTrue(tapIfPresent("aspect.4:5"), "no 4:5 chip")
+        XCTAssertTrue(tapIfPresent("aspect.3:2"), "no 3:2 chip")
         pause(0.8)
-        XCTAssertTrue(tapIfPresent("aspect.swap"), "no swap button")
+        // The swap button ends the chip row, off screen on an iPhone; tapping scrolls to it.
+        let swap = element("aspect.swap")
+        if swap.waitForExistence(timeout: 3) { swap.tap() } else { XCTFail("no swap button") }
         pause(0.8)
-        shot("crop-4-5-swapped")
-        XCTAssertTrue(tapIfPresent("aspect.Free"), "no Free chip")
+        shot("crop-3-2-swapped-to-portrait")
+        let free = element("aspect.Free")
+        if free.waitForExistence(timeout: 3) { free.tap() } else { XCTFail("no Free chip") }
         XCTAssertTrue(tapIfPresent("crop.reset"), "no Reset button")
         XCTAssertTrue(tapIfPresent("crop.done"), "no Done button")
         pause(1)

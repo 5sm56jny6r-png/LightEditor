@@ -250,7 +250,7 @@ The side-by-side workspace (filmstrip, photo with view bar, inspector) needs abo
 
 ## Folders in Files (M5)
 
-- **Library picker** (iPhone and iPad: the album's name in the top bar, which opens a menu; Mac: the sidebar). Switching album ends Select mode. **Photos** with its albums, then **Folders**, listing each added folder by name with its location ("iCloud Drive", "On My iPhone", "SD Card", a share's name), then "Add Folder…". A folder's albums are All Photos, RAW, Recently Edited and its subfolders.
+- **Library picker** (iPhone and iPad: the album's name in the top bar, which opens a menu; Mac: the sidebar). Switching album ends Select mode. An empty album says why: "No edited photos yet · Photos you edit in LightEditor show up here" for Recently Edited, "No favorites" for Favorites, and for RAW or All Photos, where to add RAWs (Photos, or the folder in the Files app or Finder). **Photos** with its albums, then **Folders**, listing each added folder by name with its location ("iCloud Drive", "On My iPhone", "SD Card", a share's name), then "Add Folder…". A folder's albums are All Photos, RAW, Recently Edited and its subfolders.
 - A folder that can't be reached (a drive that isn't plugged in) is dimmed with "Not available"; tapping it explains why and offers Locate… and Remove. Swipe or right-click › Remove Folder forgets it, and never deletes anything.
 - Grid tiles that aren't downloaded yet show a small cloud badge. Opening one downloads it as a job ("Downloading DSC01234.ARW").
 - A folder that can't be written (some SD cards and shares) can be browsed and exported from, but leaving an edited photo shows the save's error in the job tray: "… can't be changed, so the edit can't be saved next to the photo."
