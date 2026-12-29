@@ -11,7 +11,7 @@
 #
 #   scripts/test-all.sh            the everyday check: iOS UI is the quick tier (default-size
 #                                  audit, journeys, behavior, interruptions); aims at ~5 min
-#   scripts/test-all.sh --full     also the largest-text and iPad landscape audits
+#   scripts/test-all.sh --full     also the landscape audits
 #   scripts/test-all.sh --no-ui    skip the UI tests (no simulators, no Mac UI)
 #   scripts/test-all.sh --ui-all   UI tests on every device size, not just the quick pair
 #

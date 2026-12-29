@@ -33,7 +33,7 @@ Each layer also runs by hand:
 | `scripts/test-sanitizers.sh` | EditorCore tests under the Thread Sanitizer, then Address and Undefined Behavior Sanitizers (`--models` adds the AI-model tests) | ~1 min |
 | `scripts/test-checkers.sh` | Behavior, interruption and tour UI tests with the Main Thread Checker and Thread Performance Checker in the app | ~6 min |
 | `scripts/test-mac-ui.sh` | The Mac app's UI tests: editing, each tab's audit, the watermark, interruptions and opening from Photos, with the checkers (`--perf` adds the performance tests) | ~3 min |
-| `scripts/test-all.sh` | All of the above side by side, with the AI-model tests, performance budgets and the iOS device build, under a hang detector, with a summary (`--full` adds the largest-text and landscape audits) | ~15 min |
+| `scripts/test-all.sh` | All of the above side by side, with the AI-model tests, performance budgets and the iOS device build, under a hang detector, with a summary (`--full` adds the landscape audits) | ~15 min |
 
 A unit run that prints nothing for 5 minutes (`TEST_STALL_SECONDS`) is stopped as hung and lists the tests that started but never finished. Tests that set process-wide state (`RawDecoder.remote`, peer links) nest under the serialized `RemoteSuites`; put any new one there too, or it can deadlock other suites behind `RenderGate.fullSize`.
 
@@ -119,7 +119,7 @@ Each measurement is also compared with this Mac model's baseline in `Packages/Ed
 
 `UITests/` (target `LightEditorUITests`, scheme `LightEditorUITests`), run by `scripts/test-ui.sh`.
 
-`ScreenAuditTests` launches the app on a folder library (`-FixtureLibrary`, a fresh copy of one ARW and one JPEG from `Fixtures/` for each test) and walks the main screens: library, Settings, Devices, the editor and each tab (scrolled too) including Finish with the watermark switched on and an open color wheel, a radial mask, the More menu, crop, retouch and export. It does that at the default text size and at the largest accessibility size, and in landscape on iPad. On each screen it:
+`ScreenAuditTests` launches the app on a folder library (`-FixtureLibrary`, a fresh copy of one ARW and one JPEG from `Fixtures/` for each test) and walks the main screens: library, Settings, Devices, the editor and each tab (scrolled too) including Finish with the watermark switched on and an open color wheel, a radial mask, the More menu, crop, retouch and export. It does that at the default text size and in landscape. The largest accessibility text size has its own walk, `testScreensAtLargestAccessibilityTextSize`, which no script runs by default: those sizes aren't a layout target (2026-12-28), so run it with `scripts/test-ui.sh --only testScreensAtLargestAccessibilityTextSize` when you want a look. On each screen it:
 
 - saves a screenshot to `build/ui-screenshots/<device>/<orientation>-<size>/NN-<screen>.png`, so you (or an agent) can look at every screen after a UI change;
 - checks touch targets of 44 × 44 pt or more on the buttons and fields we lay out (system switches, sliders, list rows and bar buttons are left to Apple's audit, since their hit areas are larger than their frames);
