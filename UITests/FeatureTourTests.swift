@@ -1054,6 +1054,51 @@ final class FeatureTourTests: XCTestCase {
         shot("restored-without-the-last-step")
     }
 
+    /// Holding an HSL swatch shows where its band acts: the band's colors stay and the
+    /// rest turns gray at its own brightness. A band that's been desaturated still
+    /// shows in color while held. (The hold itself shows in the video; screenshots
+    /// can only come before and after it.)
+    func testHSLBandView() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        app = UITestConfig.makeApp()
+        app.launchArguments = [
+            "-FixtureLibrary", library.path, "-ResetState", "YES", "-ApplePersistenceIgnoreState", "YES",
+            "-OpenAsset", "DSC04921.ARW", "-EditorTab", "color", "-ScrollTo", "section.hsl",
+        ]
+        app.launch()
+        XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
+        pause(1)
+        shot("color-tab")
+        // A first touch only stops the panel coasting from the scroll; spend it on
+        // the swatch that's already selected.
+        _ = tapIfPresent("swatch.red")
+        pause(1)
+        for band in ["orange", "yellow", "blue"] {
+            let swatch = element("swatch.\(band)")
+            guard swatch.waitForExistence(timeout: 3), swatch.isHittable else {
+                XCTFail("no \(band) swatch")
+                continue
+            }
+            // The Simulator renders the band view slowly; hold long enough to see it.
+            swatch.press(forDuration: 3.5)
+            pause(0.6)
+        }
+        // Orange turned gray, then held: the band still shows in color.
+        let saturation = element("slider.color.hsl.orange.saturation")
+        XCTAssertTrue(tapIfPresent("swatch.orange"), "no orange swatch")
+        pause(0.5)
+        if reveal(saturation, label: "Saturation") {
+            drag(saturation, from: 0.5, to: 0.02)
+            shot("orange-desaturated")
+            element("swatch.orange").press(forDuration: 3.5)
+            pause(0.6)
+        } else {
+            XCTFail("no orange saturation slider")
+        }
+        shot("after-holding")
+    }
+
     /// In Crop: Line, then two points, each placed with the loupe, then the turn.
     private func levelByLine() {
         XCTAssertTrue(tapIfPresent("straighten.line"), "no Line button")

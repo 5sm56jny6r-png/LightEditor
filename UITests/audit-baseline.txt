@@ -1,70 +1,9 @@
 # Known UI audit findings that don't fail scripts/test-ui.sh (see docs/TESTING.md).
 # One per line: device | orientation-DynamicType | screen | kind | element.
 # Fix the layout and delete the line; never add one by hand to silence a regression.
-iPad mini (A17 Pro) | landscape-L | crop | clipped text | "ADJUSTMENTS"
-iPad mini (A17 Pro) | landscape-L | crop | hit region | mask.addPart
-iPad mini (A17 Pro) | landscape-L | crop | hit region | mask.new
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | aspect.16:9 (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | aspect.1:1 (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | aspect.3:2 (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | aspect.4:3 (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | aspect.5:4 (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | aspect.65:24 XPan (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | aspect.Custom… (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | aspect.Free (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | aspect.Original (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | mask.addPart (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | mask.new (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | mask.part.Radial gradient (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | straighten.auto (button)
-iPad mini (A17 Pro) | landscape-L | crop | hit target under 44 pt | unlabeled (button)
 iPad mini (A17 Pro) | landscape-L | devices | clipped text | "Simulator on this Mac"
-iPad mini (A17 Pro) | landscape-L | editor | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | editor | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | editor | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | editor | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | editor | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | editor | hit target under 44 pt | crop.rotate (button)
-iPad mini (A17 Pro) | landscape-L | editor | hit target under 44 pt | light.auto (button)
-iPad mini (A17 Pro) | landscape-L | editor | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | editor | hit target under 44 pt | view.retouch (button)
 iPad mini (A17 Pro) | landscape-L | mask-radial | clipped text | "ADJUSTMENTS"
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit region | mask.addPart
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit region | mask.new
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit target under 44 pt | crop.rotate (button)
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit target under 44 pt | mask.addPart (button)
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit target under 44 pt | mask.new (button)
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit target under 44 pt | mask.part.Radial gradient (button)
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit target under 44 pt | unlabeled (button)
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | mask-radial | hit target under 44 pt | view.retouch (button)
-iPad mini (A17 Pro) | landscape-L | retouch | clipped text | "ADJUSTMENTS"
-iPad mini (A17 Pro) | landscape-L | retouch | clipped text | "Clear all"
-iPad mini (A17 Pro) | landscape-L | retouch | clipped text | "LaMa · full resolution"
-iPad mini (A17 Pro) | landscape-L | retouch | clipped text | "New removals:"
-iPad mini (A17 Pro) | landscape-L | retouch | clipped text | "Paint over what to remove. AI fills it from the surroundings, on this device."
-iPad mini (A17 Pro) | landscape-L | retouch | clipped text | "Show spots"
-iPad mini (A17 Pro) | landscape-L | retouch | hit region | mask.addPart
-iPad mini (A17 Pro) | landscape-L | retouch | hit region | mask.new
-iPad mini (A17 Pro) | landscape-L | retouch | hit region | retouch.engine
-iPad mini (A17 Pro) | landscape-L | retouch | hit target under 44 pt | mask.addPart (button)
-iPad mini (A17 Pro) | landscape-L | retouch | hit target under 44 pt | mask.new (button)
-iPad mini (A17 Pro) | landscape-L | retouch | hit target under 44 pt | mask.part.Radial gradient (button)
-iPad mini (A17 Pro) | landscape-L | retouch | hit target under 44 pt | retouch.engine (button)
-iPad mini (A17 Pro) | landscape-L | retouch | hit target under 44 pt | unlabeled (button)
-iPad mini (A17 Pro) | landscape-L | settings | clipped text | "Report a Problem"
 iPad mini (A17 Pro) | landscape-L | settings | clipped text | "Source Code on GitHub"
-iPad mini (A17 Pro) | landscape-L | tab-color | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | tab-color | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | tab-color | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | tab-color | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | tab-color | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | crop.rotate (button)
 iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | swatch.aqua (button)
 iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | swatch.blue (button)
 iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | swatch.green (button)
@@ -73,14 +12,6 @@ iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | swatch.
 iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | swatch.purple (button)
 iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | swatch.red (button)
 iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | swatch.yellow (button)
-iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | tab-color | hit target under 44 pt | view.retouch (button)
-iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt | crop.rotate (button)
 iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt | swatch.aqua (button)
 iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt | swatch.blue (button)
 iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt | swatch.green (button)
@@ -89,82 +20,19 @@ iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt |
 iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt | swatch.purple (button)
 iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt | swatch.red (button)
 iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt | swatch.yellow (button)
-iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | tab-color-grading | hit target under 44 pt | view.retouch (button)
-iPad mini (A17 Pro) | landscape-L | tab-detail | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | tab-detail | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | tab-detail | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | tab-detail | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | tab-detail | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | tab-detail | hit target under 44 pt | crop.rotate (button)
-iPad mini (A17 Pro) | landscape-L | tab-detail | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | tab-detail | hit target under 44 pt | view.retouch (button)
-iPad mini (A17 Pro) | landscape-L | tab-effects | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | tab-effects | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | tab-effects | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | tab-effects | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | tab-effects | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | tab-effects | hit target under 44 pt | crop.rotate (button)
-iPad mini (A17 Pro) | landscape-L | tab-effects | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | tab-effects | hit target under 44 pt | view.retouch (button)
 iPad mini (A17 Pro) | landscape-L | tab-finish | clipped text | "Watermark"
-iPad mini (A17 Pro) | landscape-L | tab-finish | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | tab-finish | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | tab-finish | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | tab-finish | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | tab-finish | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | tab-finish | hit target under 44 pt | crop.rotate (button)
-iPad mini (A17 Pro) | landscape-L | tab-finish | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | tab-finish | hit target under 44 pt | view.retouch (button)
 iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | clipped text | "Watermark"
 iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | clipped text | watermark.text
-iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | hit target under 44 pt | crop.rotate (button)
-iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | tab-finish-watermark | hit target under 44 pt | view.retouch (button)
-iPad mini (A17 Pro) | landscape-L | tab-light | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | tab-light | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | tab-light | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | tab-light | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | tab-light | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | tab-light | hit target under 44 pt | crop.rotate (button)
-iPad mini (A17 Pro) | landscape-L | tab-light | hit target under 44 pt | light.auto (button)
-iPad mini (A17 Pro) | landscape-L | tab-light | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | tab-light | hit target under 44 pt | view.retouch (button)
 iPad mini (A17 Pro) | landscape-L | tab-masks | clipped text | "Background"
 iPad mini (A17 Pro) | landscape-L | tab-masks | clipped text | "Color range"
 iPad mini (A17 Pro) | landscape-L | tab-masks | clipped text | "Depth range"
 iPad mini (A17 Pro) | landscape-L | tab-masks | clipped text | "Linear gradient"
 iPad mini (A17 Pro) | landscape-L | tab-masks | clipped text | "Luminance range"
 iPad mini (A17 Pro) | landscape-L | tab-masks | clipped text | "Radial gradient"
-iPad mini (A17 Pro) | landscape-L | tab-masks | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | tab-masks | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | tab-masks | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | tab-masks | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | tab-masks | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | tab-masks | hit target under 44 pt | crop.rotate (button)
-iPad mini (A17 Pro) | landscape-L | tab-masks | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | tab-masks | hit target under 44 pt | view.retouch (button)
 iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Original"
-iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Sky: deep blue"
-iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Sky: sunset glow"
 iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Soft matte"
-iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Subject: pop"
 iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Teal & orange"
 iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Warm travel"
-iPad mini (A17 Pro) | landscape-L | tab-presets | hit region | crop.rotate
-iPad mini (A17 Pro) | landscape-L | tab-presets | hit region | view.clipping
-iPad mini (A17 Pro) | landscape-L | tab-presets | hit region | view.history
-iPad mini (A17 Pro) | landscape-L | tab-presets | hit region | view.retouch
-iPad mini (A17 Pro) | landscape-L | tab-presets | hit region | view.split
-iPad mini (A17 Pro) | landscape-L | tab-presets | hit target under 44 pt | crop.rotate (button)
-iPad mini (A17 Pro) | landscape-L | tab-presets | hit target under 44 pt | preset.shotAs (button)
-iPad mini (A17 Pro) | landscape-L | tab-presets | hit target under 44 pt | view.history (button)
-iPad mini (A17 Pro) | landscape-L | tab-presets | hit target under 44 pt | view.retouch (button)
 iPad mini (A17 Pro) | portrait-L | devices | clipped text | "Simulator on this Mac"
 iPad mini (A17 Pro) | portrait-L | settings | clipped text | "Source Code on GitHub"
 iPad mini (A17 Pro) | portrait-L | tab-masks | clipped text | "Background"
@@ -180,9 +48,7 @@ iPhone 12 Pro | portrait-shapes-L | tab-masks | clipped text | "Radial gradient"
 iPhone 12 Pro | portrait-shapes-L | tab-masks-scrolled | clipped text | "Linear gradient"
 iPhone 12 Pro | portrait-shapes-L | tab-masks-scrolled | clipped text | "Luminance range"
 iPhone 12 Pro | portrait-shapes-L | tab-masks-scrolled | clipped text | "Radial gradient"
-iPhone SE (3rd generation) | landscape-L | crop | hit target under 44 pt | straighten.auto (button)
 iPhone SE (3rd generation) | landscape-L | devices | clipped text | "Simulator on this Mac"
-iPhone SE (3rd generation) | landscape-L | editor | hit target under 44 pt | light.auto (button)
 iPhone SE (3rd generation) | landscape-L | mask-radial | clipped text | mask.part.Radial gradient
 iPhone SE (3rd generation) | landscape-L | mask-radial-scrolled | clipped text | "ADJUSTMENTS"
 iPhone SE (3rd generation) | landscape-L | settings | clipped text | "Source Code on GitHub"
@@ -195,147 +61,7 @@ iPhone SE (3rd generation) | landscape-L | tab-color-scrolled | hit target under
 iPhone SE (3rd generation) | landscape-L | tab-color-scrolled | hit target under 44 pt | swatch.red (button)
 iPhone SE (3rd generation) | landscape-L | tab-color-scrolled | hit target under 44 pt | swatch.yellow (button)
 iPhone SE (3rd generation) | landscape-L | tab-finish-scrolled | clipped text | "Watermark"
-iPhone SE (3rd generation) | landscape-L | tab-light | hit target under 44 pt | light.auto (button)
 iPhone SE (3rd generation) | landscape-L | tab-masks-scrolled | clipped text | "Luminance range"
-iPhone SE (3rd generation) | portrait-AX5 | crop | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | crop | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | editor | clipped text | "Copy edits"
-iPhone SE (3rd generation) | portrait-AX5 | editor | clipped text | "Export"
-iPhone SE (3rd generation) | portrait-AX5 | editor | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | editor | clipped text | "Retouch"
-iPhone SE (3rd generation) | portrait-AX5 | editor | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | "Export" (text)
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | compareToggle (button)
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | editor.export (button)
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | editor.more (button)
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | editor.tabs (segmented control)
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | ellipsis.circle (image)
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | photo.artframe (button)
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | square.and.arrow.up (image)
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | square.split.2x1 (image)
-iPhone SE (3rd generation) | portrait-AX5 | editor | laid out off screen | unlabeled (button)
-iPhone SE (3rd generation) | portrait-AX5 | retouch | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | retouch | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | clipped text | "Copy edits"
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | clipped text | "Export"
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | clipped text | "Retouch"
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | "Export" (text)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | compareToggle (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | editor.export (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | editor.more (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | editor.tabs (segmented control)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | ellipsis.circle (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | photo.artframe (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | square.and.arrow.up (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | square.split.2x1 (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color | laid out off screen | unlabeled (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | clipped text | "Copy edits"
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | clipped text | "Export"
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | clipped text | "Retouch"
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | "Export" (text)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | compareToggle (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | editor.export (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | editor.more (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | editor.tabs (segmented control)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | ellipsis.circle (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | photo.artframe (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | square.and.arrow.up (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | square.split.2x1 (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-color-grading | laid out off screen | unlabeled (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | clipped text | "Copy edits"
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | clipped text | "Export"
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | clipped text | "Retouch"
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | "Export" (text)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | compareToggle (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | editor.export (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | editor.more (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | editor.tabs (segmented control)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | ellipsis.circle (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | photo.artframe (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | square.and.arrow.up (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | square.split.2x1 (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-detail | laid out off screen | unlabeled (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | clipped text | "Copy edits"
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | clipped text | "Export"
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | clipped text | "Retouch"
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | "Export" (text)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | compareToggle (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | editor.export (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | editor.more (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | editor.tabs (segmented control)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | ellipsis.circle (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | photo.artframe (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | square.and.arrow.up (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | square.split.2x1 (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-effects | laid out off screen | unlabeled (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | clipped text | "Copy edits"
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | clipped text | "Export"
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | clipped text | "Retouch"
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | "Export" (text)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | compareToggle (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | editor.export (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | editor.more (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | editor.tabs (segmented control)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | ellipsis.circle (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | photo.artframe (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | square.and.arrow.up (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | square.split.2x1 (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-finish | laid out off screen | unlabeled (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | clipped text | "Copy edits"
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | clipped text | "Export"
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | clipped text | "Retouch"
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | "Export" (text)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | compareToggle (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | editor.export (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | editor.more (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | editor.tabs (segmented control)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | ellipsis.circle (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | photo.artframe (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | square.and.arrow.up (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | square.split.2x1 (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-light | laid out off screen | unlabeled (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | clipped text | "Copy edits"
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | clipped text | "Export"
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | clipped text | "Retouch"
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | "Export" (text)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | compareToggle (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | editor.export (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | editor.more (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | editor.tabs (segmented control)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | ellipsis.circle (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | photo.artframe (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | square.and.arrow.up (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | square.split.2x1 (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-masks | laid out off screen | unlabeled (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | clipped text | "Copy edits"
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | clipped text | "Export"
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | clipped text | "Library"
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | clipped text | "Retouch"
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | clipped text | editor.title
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | "Export" (text)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | compareToggle (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | editor.export (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | editor.more (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | editor.tabs (segmented control)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | ellipsis.circle (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | photo.artframe (button)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | square.and.arrow.up (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | square.split.2x1 (image)
-iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | unlabeled (button)
 iPhone SE (3rd generation) | portrait-L | devices | clipped text | "Let nearby devices edit this library"
 iPhone SE (3rd generation) | portrait-L | devices | clipped text | "Nearby"
 iPhone SE (3rd generation) | portrait-L | devices | clipped text | "Simulator on this Mac"

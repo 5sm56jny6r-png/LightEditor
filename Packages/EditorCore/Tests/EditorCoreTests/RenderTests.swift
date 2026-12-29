@@ -334,7 +334,22 @@ func chroma(_ p: SIMD4<Float>) -> Double {
         #expect(blueShown.z > 0.7, "blue stays blue")
         let redHidden = shown(red, .blue)
         #expect(abs(redHidden.x - redHidden.z) < 0.01, "red turns gray")
-        #expect(redHidden.x < 0.2, "and dim")
+        #expect(redHidden.x > 0.15, "at its own lightness, not darkened")
+    }
+
+    /// A band the mixer has desaturated or turned still shows where it acts, in the
+    /// colors it found there.
+    @Test func showsTheBandAfterItsOwnChanges() {
+        let blue = solid(0.03, 0.08, 0.8)
+        var recipe = Recipe()
+        recipe.setScalar(.hsl(.blue, .saturation), -100, at: testClock.now())
+        recipe.setScalar(.hsl(.blue, .hue), 100, at: testClock.now())
+        var inputs = GradeInputs(defaults: .generic)
+        inputs.hslSelection = .blue
+        let held = pixel(GradeGraph.apply(recipe, to: blue, inputs: inputs))
+        #expect(held.z > 0.7 && held.x < 0.2, "the blue the band acts on, not gray")
+        let edited = pixel(GradeGraph.apply(recipe, to: blue, inputs: GradeInputs(defaults: .generic)))
+        #expect(abs(edited.x - edited.z) < 0.05, "while the edit itself is gray")
     }
 }
 
