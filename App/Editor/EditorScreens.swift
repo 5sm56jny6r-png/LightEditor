@@ -252,12 +252,16 @@ struct CompactEditorView: View {
         Group {
             if model.isRedecoding {
                 Label("Re-decoding RAW \(model.info?.decoderVersion ?? "")", systemImage: "arrow.triangle.2.circlepath")
+                    .accessibilityIdentifier("editor.title")
             } else if model.phase == .decoding {
                 Label("Decoding RAW \(model.info?.decoderVersion ?? "")", systemImage: "hourglass")
+                    .accessibilityIdentifier("editor.title")
             } else {
                 VStack(spacing: 0) {
                     HStack(spacing: 6) {
+                        // The identifier sits on each part, so the badge keeps its own.
                         Text(model.filename)
+                            .accessibilityIdentifier("editor.title")
                         PreviewStatusIndicator(model: model)
                     }
                     // The camera and decoder, under the name rather than on the photo.
@@ -280,7 +284,6 @@ struct CompactEditorView: View {
         .layoutPriority(1)
         .foregroundStyle(Theme.textPrimary)
         .chromeLargeContentViewer(model.filename, systemImage: "photo")
-        .accessibilityIdentifier("editor.title")
     }
 
     private var topBarTrailing: some View {
