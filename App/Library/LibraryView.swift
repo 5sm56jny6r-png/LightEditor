@@ -56,6 +56,8 @@ struct AssetThumbnail: View {
             for await update in app.library.thumbnails(for: asset, pixelSize: size) {
                 image = update.image
                 isDegraded = update.isDegraded
+                // For the editor to show at once if this photo is opened.
+                if !update.isDegraded { app.previews.noteThumbnail(update.image, for: asset) }
             }
         }
     }

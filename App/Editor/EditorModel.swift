@@ -316,6 +316,8 @@ final class EditorModel: Identifiable {
     private(set) var base: DecodedImage?
     private var baseRawStage: RawStageParams?
     private var placeholder: CIImage?
+    /// The library's rendition of the photo, fetched while the original loads.
+    @ObservationIgnored private var quickPreviewTask: Task<Bool, Never>?
     private var decodeTask: Task<Void, Never>?
     private var histogramTask: Task<Void, Never>?
     private var draftWrite: Task<Void, Never>?
@@ -374,13 +376,24 @@ final class EditorModel: Identifiable {
         let library = app.library
         let asset = self.asset
         let needsSafeOpen = CrashGuard.shared.needsSafeOpen(for: asset.id)
-        // 1. The library's current rendition, instantly (skipped in safe mode so the
-        //    original appears instead of an edited preview that may have crashed).
-        if !needsSafeOpen, let quick = await library.quickPreview(for: asset, maxPixelSize: 1600) {
-            placeholder = CIImage(cgImage: quick)
-            render()
+        // 1. Whatever rendition is already in memory (the filmstrip's tile, or a preview
+        //    fetched ahead), at once, and the library's current rendition as soon as it
+        //    comes, while the original loads. Both are skipped in safe mode, so the
+        //    original appears instead of an edited preview that may have crashed.
+        if !needsSafeOpen {
+            if let kept = app.previews.image(for: asset) { showPlaceholder(kept) }
+            if !app.previews.hasPreview(for: asset) {
+                let previews = app.previews
+                quickPreviewTask = Task { [weak self] in
+                    guard let quick = await library.quickPreview(for: asset, maxPixelSize: PreviewCache.previewPixels) else { return false }
+                    previews.insertPreview(quick, for: asset)
+                    guard let self, !Task.isCancelled else { return true }
+                    self.showPlaceholder(quick)
+                    return true
+                }
+            }
         }
-        // 2. The original, downloading from iCloud if needed.
+        // 2. The original, downloading from iCloud if needed, at the same time.
         let useFallback = openAttempt >= 2
         let fallbackError = primaryOpenError
         let task = app.jobs.run("Loading original") { reporter in
@@ -392,9 +405,13 @@ final class EditorModel: Identifiable {
             let session = try await task.value
             self.session = session
             filename = session.filename
-            if placeholder == nil, let embedded = await Self.embeddedPreview(session.original.url) {
-                placeholder = CIImage(cgImage: embedded.image)
-                render()
+            // No rendition from the library: the preview embedded in the file. It doesn't
+            // hold up the decode.
+            let url = session.original.url, quickPreview = quickPreviewTask
+            Task { [weak self] in
+                if await quickPreview?.value == true { return }
+                guard let self, !self.hasSharpPlaceholder, let embedded = await Self.embeddedPreview(url) else { return }
+                self.showPlaceholder(embedded.image)
             }
             let info = try await RawDecoder.shared.info(for: session.original)
             self.info = info
@@ -604,6 +621,7 @@ final class EditorModel: Identifiable {
     }
 
     private func failOpen(_ error: any Error) {
+        quickPreviewTask?.cancel()
         CrashGuard.shared.endEditing(assetID: asset.id)
         safeOpenRecovery = nil
         session = nil
@@ -616,6 +634,7 @@ final class EditorModel: Identifiable {
     /// Clears stale state and local copies, then tries opening the photo again.
     func retryOpen() {
         retryTask?.cancel()
+        quickPreviewTask?.cancel()
         decodeTask?.cancel()
         decodeJob?.cancel()
         failedRawStage = nil
@@ -639,6 +658,21 @@ final class EditorModel: Identifiable {
             guard !Task.isCancelled else { return }
             await self.open()
         }
+    }
+
+    /// Shows a rendition of the photo until its decode is ready.
+    private func showPlaceholder(_ image: CGImage) {
+        if case .failed = phase { return }
+        guard base == nil else { return }
+        placeholder = CIImage(cgImage: image)
+        render()
+    }
+
+    /// Whether the rendition on screen is sharp enough not to need another (a
+    /// filmstrip tile isn't).
+    private var hasSharpPlaceholder: Bool {
+        guard let extent = placeholder?.extent else { return false }
+        return max(extent.width, extent.height) >= CGFloat(PreviewCache.previewPixels) * 0.75
     }
 
     private static func embeddedPreview(_ url: URL) async -> SendableImage? {
@@ -699,6 +733,7 @@ final class EditorModel: Identifiable {
                 self.phase = .ready
                 self.isRedecoding = false
                 self.render()
+                if initial { self.app.prefetchPreviews(around: self.asset) }
                 self.resolveAutoStraighten()
                 self.scheduleRedecodeIfNeeded()
             } catch is CancellationError {
@@ -1757,6 +1792,7 @@ final class EditorModel: Identifiable {
         let luts = app.lutStore
         let previouslySaved = savedParams
         savedParams = recipe.params
+        app.previews.remove(session.asset.id)
         if let info { app.previousEdit = RecipeClip(recipe: recipe, sourceName: filename, sourceDefaults: info.defaults) }
         let app = self.app
         // A save paused in the background (RenderAvailability) resumes in the
@@ -1945,6 +1981,7 @@ final class EditorModel: Identifiable {
 
     func close() {
         retryTask?.cancel()
+        quickPreviewTask?.cancel()
         decodeTask?.cancel()
         decodeJob?.cancel()
         redecodeDebounce?.cancel()
