@@ -1100,6 +1100,60 @@ final class FeatureTourTests: XCTestCase {
     }
 
     /// In Crop: Line, then two points, each placed with the loupe, then the turn.
+    /// The editing audit's visible fixes: the Hue track ends at the color the mixer
+    /// really turns a band to, and a retouch spot's outline is round on a landscape
+    /// photo, as painted.
+    func testEditingAudit() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        app = UITestConfig.makeApp()
+        app.launchArguments = [
+            "-FixtureLibrary", library.path, "-ResetState", "YES", "-ApplePersistenceIgnoreState", "YES",
+            "-OpenAsset", "DSC04921.ARW", "-EditorTab", "color", "-ScrollTo", "section.hsl",
+        ]
+        app.launch()
+        XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
+        pause(1)
+        // A first touch only stops the panel coasting from the scroll.
+        _ = tapIfPresent("swatch.red")
+        pause(0.5)
+        XCTAssertTrue(tapIfPresent("swatch.aqua"), "no aqua swatch")
+        pause(0.8)
+        let hue = element("slider.color.hsl.aqua.hue")
+        if reveal(hue, label: "Hue") {
+            shot("aqua-hue-track")
+            drag(hue, from: 0.5, to: 0.02)
+            shot("aqua-turned-all-the-way")
+            drag(hue, from: 0.02, to: 0.98)
+            shot("aqua-turned-the-other-way")
+        } else {
+            XCTFail("no aqua hue slider")
+        }
+
+        XCTAssertTrue(tapIfPresent("editor.retouch") || tapIfPresent("view.retouch"), "no Retouch button")
+        pause(1)
+        let tool = element("retouch.tool")
+        if tool.waitForExistence(timeout: 5), tool.buttons["Heal"].firstMatch.exists {
+            tool.buttons["Heal"].firstMatch.tap()
+            pause(0.5)
+        }
+        let canvas = element("retouch.canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 5), "no retouch canvas")
+        // A dab, then an upright stroke: the outlines follow what was painted.
+        let dab = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        dab.press(forDuration: 0.1, thenDragTo: dab.withOffset(CGVector(dx: 2, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        pause(2)
+        shot("heal-spot-outline-is-round")
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.3))
+            .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        pause(2)
+        shot("upright-stroke-outline-covers-it")
+        // Tapping near the stroke's end selects it.
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.72)).tap()
+        pause(1)
+        shot("tap-at-the-end-selects-the-spot")
+    }
+
     private func levelByLine() {
         XCTAssertTrue(tapIfPresent("straighten.line"), "no Line button")
         pause(0.8)
