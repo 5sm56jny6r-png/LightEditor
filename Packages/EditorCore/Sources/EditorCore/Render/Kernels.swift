@@ -402,13 +402,17 @@ public enum Kernels {
     """#
 
     // ---- HSL band selection ---------------------------------------------------
-    // Shows which pixels one HSL band affects, with the same weights as the mixer:
-    // the band's colors stay, everything else turns dim gray.
+    // Shows which pixels one HSL band affects, with the same weights as the mixer,
+    // measured on the photo as the mixer sees it (`before`), so a band whose colors
+    // it has already changed still shows where it acts. Where it does, the photo
+    // shows with the later stages but not the mixer (`shown`); elsewhere it turns
+    // gray at the same lightness, as other editors show a selected color range
+    // (darkening made partly affected colors look unselected).
     static let hslSelectionSource = #"""
     constant float kSelectHue[9] = { 0.51, 0.96, 1.92, 2.49, 3.40, 4.61, 5.06, 5.73, 6.79 };
 
-    extern "C" [[stitchable]] float4 hslSelectionKernel(coreimage::sample_t s, float band) {
-        float3 lab = linearToOklab(s.rgb);
+    extern "C" [[stitchable]] float4 hslSelectionKernel(coreimage::sample_t before, coreimage::sample_t shown, float band) {
+        float3 lab = linearToOklab(before.rgb);
         float chroma = length(lab.yz);
         float h = atan2(lab.z, lab.y);
         if (h < kSelectHue[0]) { h += 6.2831853; }
@@ -420,8 +424,9 @@ public enum Kernels {
         if (i == b) { w = 1.0 - t; }
         if ((i + 1) % 8 == b) { w += t; }
         w *= smoothstep(0.0, 0.06, chroma);
-        float gray = dot(max(s.rgb, 0.0), kLuma) * 0.35;
-        return float4(mix(float3(gray), s.rgb, clamp(w, 0.0, 1.0)), s.a);
+        float lightness = max(linearToOklab(shown.rgb).x, 0.0);
+        float gray = lightness * lightness * lightness;
+        return float4(mix(float3(gray), shown.rgb, clamp(w, 0.0, 1.0)), shown.a);
     }
     """#
 
