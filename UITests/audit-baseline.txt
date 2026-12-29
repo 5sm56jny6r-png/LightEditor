@@ -30,6 +30,9 @@ iPad mini (A17 Pro) | landscape-L | tab-masks | clipped text | "Linear gradient"
 iPad mini (A17 Pro) | landscape-L | tab-masks | clipped text | "Luminance range"
 iPad mini (A17 Pro) | landscape-L | tab-masks | clipped text | "Radial gradient"
 iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Original"
+iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Portra 160"
+iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Portra 400"
+iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Portra 800"
 iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Soft matte"
 iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Teal & orange"
 iPad mini (A17 Pro) | landscape-L | tab-presets | clipped text | "Warm travel"
@@ -51,6 +54,7 @@ iPhone 12 Pro | portrait-shapes-L | tab-masks-scrolled | clipped text | "Radial 
 iPhone SE (3rd generation) | landscape-L | devices | clipped text | "Simulator on this Mac"
 iPhone SE (3rd generation) | landscape-L | mask-radial | clipped text | mask.part.Radial gradient
 iPhone SE (3rd generation) | landscape-L | mask-radial-scrolled | clipped text | "ADJUSTMENTS"
+iPhone SE (3rd generation) | landscape-L | retouch | clipped text | "Show spots"
 iPhone SE (3rd generation) | landscape-L | settings | clipped text | "Source Code on GitHub"
 iPhone SE (3rd generation) | landscape-L | tab-color-scrolled | hit target under 44 pt | swatch.aqua (button)
 iPhone SE (3rd generation) | landscape-L | tab-color-scrolled | hit target under 44 pt | swatch.blue (button)
