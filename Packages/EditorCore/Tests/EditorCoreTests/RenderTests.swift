@@ -192,6 +192,35 @@ func chroma(_ p: SIMD4<Float>) -> Double {
         #expect(missing.x < 0.01, "an unknown LUT renders without it")
     }
 
+    /// Linear Display P3 as the working space's linear sRGB.
+    static func fromP3(_ r: Double, _ g: Double, _ b: Double) -> CIImage {
+        solid(1.2249401 * r - 0.2249404 * g, -0.0420569 * r + 1.0420571 * g, -0.0196376 * r - 0.0786361 * g + 1.0982735 * b, size: 16)
+    }
+
+    /// Clipping is shown where the screen and saved files clip, in Display P3: a
+    /// green past sRGB's but inside P3 isn't clipped; a slightly lifted black isn't
+    /// black.
+    @Test func clippingIsTestedInDisplayP3() {
+        func shown(_ image: CIImage) -> SIMD4<Float> {
+            pixel(Kernels.compiled.clipping.apply(extent: image.extent, arguments: [image])!, x: 8, y: 8)
+        }
+        let insideP3 = Self.fromP3(0.3, 0.98, 0.3)
+        #expect(pixel(insideP3, x: 8, y: 8).y > 1, "past sRGB's green")
+        #expect(shown(insideP3) == pixel(insideP3, x: 8, y: 8), "not clipped in P3")
+        #expect(shown(Self.fromP3(0.3, 1.02, 0.3)).y < 0.2, "past P3's green is clipped")
+        #expect(shown(solid(0.001, 0.001, 0.001, size: 16)).z < 0.01, "a lifted black isn't clipped")
+        #expect(shown(solid(0.0001, 0.0001, 0.0001, size: 16)).z > 0.9, "what saves as black is")
+    }
+
+    /// The histogram bins Display P3: a saturated green inside P3 doesn't pile its red
+    /// into the bottom bin as if clipped.
+    @Test func histogramBinsDisplayP3() {
+        let histogram = Histogram.compute(Self.fromP3(0.05, 0.8, 0.05))
+        #expect(histogram.red[0] == 0, "red isn't clipped at black")
+        let peak = histogram.red.indices.max { histogram.red[$0] < histogram.red[$1] }!
+        #expect((14...18).contains(peak), "red sits at P3's encoded 0.05, bin \(peak)")
+    }
+
     @Test func histogramIsNormalized() {
         let histogram = Histogram.compute(solid(0.2, 0.2, 0.2, size: 64))
         #expect(histogram.luma.count == Histogram.binCount)

@@ -48,13 +48,15 @@ public struct Histogram: Sendable, Equatable {
         let extent = image.extent
         guard extent.width > 0, extent.height > 0, extent.width.isFinite else { return .empty }
         let scale = min(1, 256 / max(extent.width, extent.height))
-        // Bin gamma-encoded values, like every photo editor, not linear light.
+        // Bin gamma-encoded Display P3, what the screen and saved files hold, like every
+        // photo editor bins its output space: in sRGB, saturated colors that P3 holds
+        // piled into the end bins as if clipped.
         let small = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-            .applyingFilter("CILinearToSRGBToneCurve")
+            .matchedFromWorkingSpace(to: CGColorSpace(name: CGColorSpace.displayP3)!) ?? image
+        // Display P3's luminance weights.
+        let weights = CIVector(x: 0.2289746, y: 0.6917385, z: 0.0792869, w: 0)
         let luma = small.applyingFilter("CIColorMatrix", parameters: [
-            "inputRVector": CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0),
-            "inputGVector": CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0),
-            "inputBVector": CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0),
+            "inputRVector": weights, "inputGVector": weights, "inputBVector": weights,
         ])
         guard let rgbBins = bins(of: small, context: context), let lumaBins = bins(of: luma, context: context) else { return .empty }
         func channel(_ bins: [Float], _ c: Int) -> [Float] { (0..<binCount).map { bins[$0 * 4 + c] } }

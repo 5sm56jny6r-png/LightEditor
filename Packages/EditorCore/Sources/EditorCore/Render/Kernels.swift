@@ -78,6 +78,13 @@ public enum Kernels {
 
     constant float3 kLuma = float3(0.2126, 0.7152, 0.0722);
 
+    // Linear sRGB to linear Display P3, to tell whether a color still fits P3, which
+    // is what the screen and saved files hold.
+    constant float3x3 kToP3 = float3x3(
+        float3(0.8224621, 0.0331941, 0.0170827),
+        float3(0.1775380, 0.9668058, 0.0723974),
+        float3(0.0,       0.0,       0.9105199));
+
     // Oklab from linear sRGB (Björn Ottosson, public domain).
     float3 linearToOklab(float3 c) {
         float l = 0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b;
@@ -143,13 +150,6 @@ public enum Kernels {
     // Gives each pixel the brightness the curve asks for and keeps its hue and
     // saturation, by scaling RGB in linear light. `curved` is the pixel's luminance
     // (0...1) after the curve.
-
-    // Linear sRGB to linear Display P3, to tell whether a color still fits P3, which
-    // is what the screen and saved files hold.
-    constant float3x3 kToP3 = float3x3(
-        float3(0.8224621, 0.0331941, 0.0170827),
-        float3(0.1775380, 0.9668058, 0.0723974),
-        float3(0.0,       0.0,       0.9105199));
 
     extern "C" [[stitchable]] float4 lumaCurveKernel(coreimage::sample_t s, coreimage::sample_t curved) {
         if (s.a <= 0.0) { return s; }
@@ -254,12 +254,15 @@ public enum Kernels {
     static let clippingSource = #"""
     // ---- Clipping overlay -----------------------------------------------------
 
+    // Tested in Display P3, where the screen and saved files clip: a saturated color
+    // past sRGB but inside P3 isn't clipped. Red where a channel reaches white; blue
+    // where the pixel saves as black (under half a step of 8-bit P3).
     extern "C" [[stitchable]] float4 clippingKernel(coreimage::sample_t s) {
         // Clear stays clear: Core Image can run this outside the photo (see PreviewRenderer.frame).
         if (s.a <= 0.0) { return s; }
-        float3 c = s.rgb;
+        float3 c = kToP3 * s.rgb;
         if (max(c.r, max(c.g, c.b)) >= 0.999) { return float4(1.0, 0.1, 0.1, s.a); }
-        if (dot(max(c, 0.0), kLuma) <= 0.0015) { return float4(0.1, 0.35, 1.0, s.a); }
+        if (dot(max(s.rgb, 0.0), kLuma) <= 0.00015) { return float4(0.1, 0.35, 1.0, s.a); }
         return s;
     }
     """#
