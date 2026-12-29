@@ -4,8 +4,9 @@ import SwiftUI
 /// Tools shown while retouching: Remove, Heal or Clone, brush size and the selected spot.
 struct RetouchTools: View {
     @Bindable var model: EditorModel
-    /// How tall the controls may get before they scroll; nil fills the space given.
-    var maxControlsHeight: CGFloat?
+    /// Show spots · Clear all · Done at the bottom of the space given (the inspector, as
+    /// Crop's row is) rather than right under the controls.
+    var pinsFooterToBottom = false
     var onDone: () -> Void
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -18,7 +19,7 @@ struct RetouchTools: View {
     /// with a spot selected); Show spots, Clear all and Done stay pinned below, always in
     /// reach, as in Crop.
     var body: some View {
-        PinnedFooterLayout(spacing: 8, maxControlsHeight: maxControlsHeight) {
+        PinnedFooterLayout(spacing: 8, fillsHeight: pinsFooterToBottom) {
             ScrollView { controls }
                 .scrollBounceBehavior(.basedOnSize)
             footer
@@ -429,18 +430,18 @@ struct RetouchCanvasOverlay: View {
     }
 }
 
-/// Retouch's panel: the controls (a scroll view) as tall as their content, or as tall as
-/// there's room for (and at most `maxControlsHeight`), with the footer right below them.
-/// One scroll view throughout, rather than `ViewThatFits` swapping one in, so the
-/// controls don't change identity as the panel resizes.
+/// Retouch's panel: the controls (a scroll view) at the top, as tall as their content
+/// or as tall as there's room for, and the footer right below them, or with
+/// `fillsHeight` at the bottom of the space given. One scroll view throughout, rather
+/// than `ViewThatFits` swapping one in, so the controls don't change identity as the
+/// panel resizes.
 private struct PinnedFooterLayout: Layout {
     var spacing: CGFloat
-    var maxControlsHeight: CGFloat?
+    var fillsHeight: Bool
 
     private func heights(width: CGFloat?, height: CGFloat?, subviews: Subviews) -> (controls: CGFloat, footer: CGFloat) {
         let footer = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         var controls = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-        if let maxControlsHeight { controls = min(controls, maxControlsHeight) }
         if let height, height.isFinite { controls = min(controls, max(height - footer - spacing, 0)) }
         return (controls, footer)
     }
@@ -448,13 +449,16 @@ private struct PinnedFooterLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let (controls, footer) = heights(width: proposal.width, height: proposal.height, subviews: subviews)
         let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
-        return CGSize(width: width, height: controls + spacing + footer)
+        let content = controls + spacing + footer
+        if fillsHeight, let height = proposal.height, height.isFinite { return CGSize(width: width, height: max(height, content)) }
+        return CGSize(width: width, height: content)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let (controls, footer) = heights(width: bounds.width, height: bounds.height, subviews: subviews)
         subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: controls))
-        subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + controls + spacing),
+        let footerY = bounds.minY + controls + spacing
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: fillsHeight ? max(bounds.maxY - footer, footerY) : footerY),
                           proposal: ProposedViewSize(width: bounds.width, height: footer))
     }
 }

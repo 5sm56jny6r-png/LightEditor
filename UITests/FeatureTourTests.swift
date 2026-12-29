@@ -862,6 +862,55 @@ final class FeatureTourTests: XCTestCase {
         shot("editor-after-tour")
     }
 
+    /// The stacked editor gives the photo the height it can use: a landscape photo fills
+    /// the width with no empty band, and the panel gets the rest; turned to portrait, the
+    /// photo grows; Retouch takes only the height its tools need. The camera and decoder
+    /// are under the name, off the photo.
+    func testPhotoSpace() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        app = UITestConfig.makeApp()
+        app.launchArguments = [
+            "-FixtureLibrary", library.path, "-ResetState", "YES", "-ApplePersistenceIgnoreState", "YES",
+            "-OpenAssetIndex", "0",
+        ]
+        app.launch()
+        XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
+        tab("Light")
+        pause(1)
+        shot("landscape-photo-fills-the-width")
+        let canvas = element("photoCanvas")
+        let landscape = canvas.frame
+        // The fixture is 3:2; its area is as tall as the photo at full width, not taller.
+        XCTAssertLessThanOrEqual(landscape.height, landscape.width / 1.5 + 4, "empty bands around a landscape photo")
+        XCTAssertTrue(element("decoderBadge").exists, "the camera and decoder aren't under the name")
+
+        XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("Crop"), "no crop tool")
+        pause(1)
+        XCTAssertTrue(tapIfPresent("crop.rotate"), "no Rotate button")
+        pause(1.2)
+        XCTAssertTrue(tapIfPresent("crop.done"), "no Done button")
+        pause(1.2)
+        shot("portrait-photo-gets-more-height")
+        let portrait = canvas.frame
+        XCTAssertGreaterThan(portrait.height, landscape.height + 40, "the portrait photo didn't get more height")
+
+        XCTAssertTrue(tapIfPresent("editor.retouch") || tapIfPresent("Retouch"), "no Retouch button")
+        pause(1.2)
+        shot("retouch-tools-take-what-they-need")
+        let retouching = canvas.frame
+        XCTAssertGreaterThan(retouching.height, portrait.height, "Retouch's tools took more room than the panel")
+        let paint = element("retouch.canvas")
+        paint.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
+            .press(forDuration: 0.3, thenDragTo: paint.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.53)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        pause(2)
+        shot("spot-selected")
+        XCTAssertTrue(element("retouch.done").isHittable, "Done went off screen with a spot selected")
+        XCTAssertTrue(tapIfPresent("retouch.done"), "no Done button")
+        pause(1)
+        shot("back-to-editing")
+    }
+
     /// Straighten by line on an iPhone: Crop opens on Original, Line places two points
     /// with the loupe above the finger, and the photo turns to make the line level.
     func testLevelByLine() throws {

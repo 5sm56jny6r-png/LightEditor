@@ -62,7 +62,11 @@ struct LightEditorApp: App {
                     #endif
                 }
         }
-        .commands { EditorCommands(app: app) }
+        .commands {
+            EditorCommands(app: app)
+            // Show and Hide Inspector (⌃⌘I) in the View menu, for the editor's inspector.
+            InspectorCommands()
+        }
         #if os(macOS)
         .defaultSize(width: 1440, height: 900)
         #endif
@@ -175,6 +179,9 @@ struct RootView: View {
 struct EditorCommands: Commands {
     let app: AppModel
     @FocusedValue(\.editor) private var editor
+    #if os(macOS)
+    @AppStorage(WorkspaceEditorView.showsFilmstripKey) private var showsFilmstrip = true
+    #endif
 
     /// One of the focused editor's on/off view settings, for a menu toggle.
     private func editorFlag(_ flag: ReferenceWritableKeyPath<EditorModel, Bool>) -> Binding<Bool> {
@@ -249,6 +256,12 @@ struct EditorCommands: Commands {
         }
         // The editor's tabs, ⌘1 to ⌘7 in their order on screen.
         CommandGroup(after: .sidebar) {
+            #if os(macOS)
+            // Hiding it gives the photo the filmstrip's height; the view bar has it too.
+            Toggle("Show Filmstrip", isOn: $showsFilmstrip)
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .disabled(editor == nil)
+            #endif
             Divider()
             ForEach(Array(EditorModel.Tab.allCases.enumerated()), id: \.element) { index, tab in
                 Button(tab.title) { editor?.tab = tab }
