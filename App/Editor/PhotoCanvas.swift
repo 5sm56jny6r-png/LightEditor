@@ -87,6 +87,8 @@ struct PhotoCanvas: View {
                 if model.isCropping, model.phase == .ready {
                     if model.editingCorners {
                         CornersOverlay(model: model, viewSize: proxy.size)
+                    } else if model.drawsLevelLine {
+                        LevelLineOverlay(model: model, viewSize: proxy.size)
                     } else {
                         CropOverlay(model: model, viewSize: proxy.size)
                     }
@@ -300,6 +302,11 @@ struct PhotoCanvas: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(10)
                     .padding(.trailing, Theme.minTouch + 8)
+            } else if model.drawsLevelLine {
+                LevelLineBar(model: model)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(10)
+                    .padding(.trailing, Theme.minTouch + 8)
             } else if !model.badge.isEmpty && showsInfoOverlays {
                 Text(model.badge)
                     .font(.caption2.weight(.medium))
@@ -356,7 +363,7 @@ struct PhotoCanvas: View {
     /// painting with one finger and zooming with two itself (`CanvasInput`).
     private var paintsOnCanvas: Bool {
         #if os(iOS)
-        if model.picksTone { return true }
+        if model.picksTone || model.drawsLevelLine { return true }
         #endif
         return model.isRetouching || model.maskToolPaints
     }
@@ -704,7 +711,10 @@ struct CropOverlay: View {
                 let start = startRect ?? model.crop.rect
                 if startRect == nil { startRect = start }
                 var geometry = model.crop
-                geometry.rect = update(start, drag.translation.width / frame.width, drag.translation.height / frame.height)
+                let rect = update(start, drag.translation.width / frame.width, drag.translation.height / frame.height)
+                // Cropping keeps the ratio shown: Original for a photo not cropped yet.
+                if rect != geometry.rect { geometry.aspect = model.effectiveCropAspect }
+                geometry.rect = rect
                 model.setCropLive(geometry)
             }
             .onEnded { _ in
@@ -714,7 +724,7 @@ struct CropOverlay: View {
     }
 
     private func resize(_ start: NormalizedRect, corner: Corner, dx: Double, dy: Double) -> NormalizedRect {
-        CropMath.resize(start, dragging: corner, dx: dx, dy: dy, aspect: model.crop.aspect?.value, frameAspect: model.frameAspect)
+        CropMath.resize(start, dragging: corner, dx: dx, dy: dy, aspect: model.effectiveCropAspect?.value, frameAspect: model.frameAspect)
     }
 }
 

@@ -56,6 +56,8 @@ struct AssetThumbnail: View {
             for await update in app.library.thumbnails(for: asset, pixelSize: size) {
                 image = update.image
                 isDegraded = update.isDegraded
+                // For the editor to show at once if this photo is opened.
+                if !update.isDegraded { app.previews.noteThumbnail(update.image, for: asset) }
             }
         }
     }
@@ -154,8 +156,8 @@ struct LibraryView: View {
         .animation(.default, value: app.toast)
         .sheet(isPresented: $pasting) {
             if let clip = app.clipboard {
-                PasteSheet(clip: clip, count: selection.count) { groups, mode in
-                    app.bulkApply(.paste(clip, groups: groups, mode: mode), to: selectedAssets, label: "Pasting edits to \(selection.count) photos")
+                PasteSheet(clip: clip, count: selection.count) { tools, mode in
+                    app.bulkApply(.pasting(clip, tools: tools, mode: mode), to: selectedAssets, label: "Pasting edits to \(selection.count) photos")
                     endSelection()
                 }
                 .frame(minWidth: isCompactHeight ? nil : 420, minHeight: isCompactHeight ? nil : 480)

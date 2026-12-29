@@ -56,6 +56,13 @@ final class EditorModel: Identifiable {
     struct SafeOpenRecovery: Equatable {
         var stored: Recipe?
         var draft: Recipe?
+        /// The draft's recent undo steps, oldest first, when it was saved with them.
+        var history: DraftHistory?
+
+        /// What can be left out when restoring: the draft's steps when it has them, so
+        /// the last few can be dropped; otherwise the tools the edit uses.
+        var steps: [DraftHistory.Step] { draft != nil ? history?.steps ?? [] : [] }
+        var tools: [EditTool] { steps.isEmpty ? (draft ?? stored)?.editedTools ?? [] : [] }
     }
 
     private(set) var session: EditingSession?
@@ -65,7 +72,13 @@ final class EditorModel: Identifiable {
     private(set) var isRedecoding = false
     private(set) var foreignEdit: String?
     /// Non-nil when the photo opened in safe mode after a previous foreground crash.
-    private(set) var safeOpenRecovery: SafeOpenRecovery?
+    private(set) var safeOpenRecovery: SafeOpenRecovery? {
+        didSet { if safeOpenRecovery == nil { recoveryExcludedSteps = []; recoveryExcludedTools = [] } }
+    }
+    /// Recovered steps (indexes into `SafeOpenRecovery.steps`) to leave out when restoring.
+    var recoveryExcludedSteps: Set<Int> = []
+    /// Tools to leave out when restoring an edit recovered without steps.
+    var recoveryExcludedTools: Set<EditTool> = []
     private var storedBaseline: DraftBaseline = .none
 
     private(set) var recipe = Recipe() {
@@ -164,6 +177,21 @@ final class EditorModel: Identifiable {
     /// What the last frame was graded from, to measure the same pixels.
     @ObservationIgnored private(set) var tonePickSource: (image: CIImage, inputs: GradeInputs)?
 
+    // Level by line (EditorModel+LevelLine)
+    /// Placing two points on something level or upright, in Crop. The crop box steps
+    /// aside meanwhile.
+    var isDrawingLevelLine = false {
+        didSet {
+            guard !isDrawingLevelLine else { return }
+            levelLoupe = nil
+            levelLoupeWaiting = nil
+        }
+    }
+    /// The photo under the point being placed.
+    var levelLoupe: SendableImage?
+    @ObservationIgnored var levelLoupeTask: Task<Void, Never>?
+    @ObservationIgnored var levelLoupeWaiting: (point: NormalizedPoint, pointsWide: CGFloat, span: CGFloat)?
+
     // Masks
     var selectedMaskID: UUID? { didSet { render() } }
     var selectedComponentID: UUID? { didSet { if selectedComponentID != oldValue { isMovingMask = false } } }
@@ -227,7 +255,7 @@ final class EditorModel: Identifiable {
         didSet {
             if isCropping { fullScreen = false; isPickingTone = false }
             if isCropping != oldValue { keepZoomIfSameFrame() }
-            if !isCropping { editingCorners = false }
+            if !isCropping { editingCorners = false; choseFreeCrop = false; isDrawingLevelLine = false }
             render()
         }
     }
@@ -288,6 +316,8 @@ final class EditorModel: Identifiable {
     private(set) var base: DecodedImage?
     private var baseRawStage: RawStageParams?
     private var placeholder: CIImage?
+    /// The library's rendition of the photo, fetched while the original loads.
+    @ObservationIgnored private var quickPreviewTask: Task<Bool, Never>?
     private var decodeTask: Task<Void, Never>?
     private var histogramTask: Task<Void, Never>?
     private var draftWrite: Task<Void, Never>?
@@ -346,13 +376,24 @@ final class EditorModel: Identifiable {
         let library = app.library
         let asset = self.asset
         let needsSafeOpen = CrashGuard.shared.needsSafeOpen(for: asset.id)
-        // 1. The library's current rendition, instantly (skipped in safe mode so the
-        //    original appears instead of an edited preview that may have crashed).
-        if !needsSafeOpen, let quick = await library.quickPreview(for: asset, maxPixelSize: 1600) {
-            placeholder = CIImage(cgImage: quick)
-            render()
+        // 1. Whatever rendition is already in memory (the filmstrip's tile, or a preview
+        //    fetched ahead), at once, and the library's current rendition as soon as it
+        //    comes, while the original loads. Both are skipped in safe mode, so the
+        //    original appears instead of an edited preview that may have crashed.
+        if !needsSafeOpen {
+            if let kept = app.previews.image(for: asset) { showPlaceholder(kept) }
+            if !app.previews.hasPreview(for: asset) {
+                let previews = app.previews
+                quickPreviewTask = Task { [weak self] in
+                    guard let quick = await library.quickPreview(for: asset, maxPixelSize: PreviewCache.previewPixels) else { return false }
+                    previews.insertPreview(quick, for: asset)
+                    guard let self, !Task.isCancelled else { return true }
+                    self.showPlaceholder(quick)
+                    return true
+                }
+            }
         }
-        // 2. The original, downloading from iCloud if needed.
+        // 2. The original, downloading from iCloud if needed, at the same time.
         let useFallback = openAttempt >= 2
         let fallbackError = primaryOpenError
         let task = app.jobs.run("Loading original") { reporter in
@@ -364,9 +405,13 @@ final class EditorModel: Identifiable {
             let session = try await task.value
             self.session = session
             filename = session.filename
-            if placeholder == nil, let embedded = await Self.embeddedPreview(session.original.url) {
-                placeholder = CIImage(cgImage: embedded.image)
-                render()
+            // No rendition from the library: the preview embedded in the file. It doesn't
+            // hold up the decode.
+            let url = session.original.url, quickPreview = quickPreviewTask
+            Task { [weak self] in
+                if await quickPreview?.value == true { return }
+                guard let self, !self.hasSharpPlaceholder, let embedded = await Self.embeddedPreview(url) else { return }
+                self.showPlaceholder(embedded.image)
             }
             let info = try await RawDecoder.shared.info(for: session.original)
             self.info = info
@@ -389,20 +434,25 @@ final class EditorModel: Identifiable {
             // Never auto-apply a legacy (un-baselined) draft over an unreadable stored edit.
             let storedParams = storedRecipe?.params ?? [:]
             let loadedDraft = (Self.canRestoreLegacyDraft(for: session.stored) || RecipeDrafts.shared.baseline(for: asset.id) != nil)
-                ? RecipeDrafts.shared.load(for: asset.id, matching: storedBaseline)
+                ? RecipeDrafts.shared.loadDraft(for: asset.id, matching: storedBaseline)
                 : nil
-            let draftRecipe = (loadedDraft != nil && loadedDraft?.params != storedParams) ? loadedDraft : nil
+            let draftRecipe = (loadedDraft != nil && loadedDraft?.recipe.params != storedParams) ? loadedDraft?.recipe : nil
+            // The draft's undo steps, if they lead to it.
+            let draftHistory = loadedDraft?.history.flatMap { history in
+                draftRecipe.map { history.recipe(stamp: app.clock.now()).params == $0.params } == true ? history : nil
+            }
 
             if needsSafeOpen {
                 let hasStoredEdits = storedRecipe.map { !$0.isIdentity } ?? false
                 let hasDraftEdits = draftRecipe.map { !$0.isIdentity } ?? false
                 if hasStoredEdits || hasDraftEdits {
-                    safeOpenRecovery = SafeOpenRecovery(stored: storedRecipe, draft: draftRecipe)
+                    safeOpenRecovery = SafeOpenRecovery(stored: storedRecipe, draft: draftRecipe, history: draftHistory)
                     savedParams = [:]
                     history = [Step(label: "Opened", recipe: baseRecipe)]
                     historyIndex = 0
                     recipe = baseRecipe
                     phase = .decoding
+                    finishPendingCopy()
                     hashPhotoID(session.original)
                     await decode(rawStage: baseRecipe.rawStage, initial: true)
                     return
@@ -420,10 +470,17 @@ final class EditorModel: Identifiable {
             if !start.isIdentity {
                 CrashGuard.shared.beginEditing(assetID: asset.id)
             }
-            history = [Step(label: "Opened", recipe: start)]
-            historyIndex = 0
+            // A restored draft brings its undo steps back too.
+            if draftRecipe != nil, let draftHistory {
+                history = Self.steps(draftHistory.cumulative(stamp: app.clock.now()))
+                history[history.count - 1].recipe = start
+            } else {
+                history = [Step(label: "Opened", recipe: start)]
+            }
+            historyIndex = history.count - 1
             recipe = start
             phase = .decoding
+            finishPendingCopy()
             hashPhotoID(session.original)
             computeMissingAIMasks()
             computeMissingInpaints()
@@ -439,9 +496,21 @@ final class EditorModel: Identifiable {
 
     /// Re-applies the stored edit / draft after opening in safe mode, arming the
     /// crash guard synchronously beforehand so a repeat crash returns to safe mode.
+    /// Steps or tools unticked in the banner are left out, so whatever made the app
+    /// quit can stay behind while the rest comes back, undo history included.
     func restoreSafeOpenEdits() {
         guard let recovery = safeOpenRecovery else { return }
-        let restored = recovery.draft ?? recovery.stored ?? recipe
+        let stamp = app.clock.now()
+        var steps = [Step(label: "Opened", recipe: recovery.draft ?? recovery.stored ?? recipe)]
+        if let history = recovery.history, !recovery.steps.isEmpty {
+            steps = Self.steps(history.cumulative(excluding: recoveryExcludedSteps, stamp: stamp))
+            // With every step, exactly the draft (stamps and all).
+            if recoveryExcludedSteps.isEmpty, let draft = recovery.draft { steps[steps.count - 1].recipe = draft }
+        } else if !recoveryExcludedTools.isEmpty {
+            steps = [Step(label: "Opened", recipe: steps[0].recipe.removing(recoveryExcludedTools, stamp: stamp))]
+        }
+        let left = recoveryExcludedSteps.count + recoveryExcludedTools.count
+        let restored = steps[steps.count - 1].recipe
         safeOpenRecovery = nil
         CrashGuard.shared.resolveSafeOpen(for: asset.id)
         CrashGuard.shared.clearPreviewCrash(for: asset.id)
@@ -450,9 +519,10 @@ final class EditorModel: Identifiable {
         }
         savedParams = recovery.stored?.params ?? [:]
         clearPresetPreview()
-        history = [Step(label: "Opened", recipe: restored)]
-        historyIndex = 0
+        history = steps
+        historyIndex = steps.count - 1
         recipe = restored
+        if left > 0 { app.showToast(left == 1 ? "Restored without 1 change" : "Restored without \(left) changes") }
         computeMissingAIMasks()
         computeMissingInpaints()
         scheduleRedecodeIfNeeded()
@@ -551,17 +621,20 @@ final class EditorModel: Identifiable {
     }
 
     private func failOpen(_ error: any Error) {
+        quickPreviewTask?.cancel()
         CrashGuard.shared.endEditing(assetID: asset.id)
         safeOpenRecovery = nil
         session = nil
         placeholder = nil
         renderer.image = nil
         phase = .failed(error.localizedDescription)
+        finishPendingCopy()
     }
 
     /// Clears stale state and local copies, then tries opening the photo again.
     func retryOpen() {
         retryTask?.cancel()
+        quickPreviewTask?.cancel()
         decodeTask?.cancel()
         decodeJob?.cancel()
         failedRawStage = nil
@@ -585,6 +658,21 @@ final class EditorModel: Identifiable {
             guard !Task.isCancelled else { return }
             await self.open()
         }
+    }
+
+    /// Shows a rendition of the photo until its decode is ready.
+    private func showPlaceholder(_ image: CGImage) {
+        if case .failed = phase { return }
+        guard base == nil else { return }
+        placeholder = CIImage(cgImage: image)
+        render()
+    }
+
+    /// Whether the rendition on screen is sharp enough not to need another (a
+    /// filmstrip tile isn't).
+    private var hasSharpPlaceholder: Bool {
+        guard let extent = placeholder?.extent else { return false }
+        return max(extent.width, extent.height) >= CGFloat(PreviewCache.previewPixels) * 0.75
     }
 
     private static func embeddedPreview(_ url: URL) async -> SendableImage? {
@@ -645,6 +733,7 @@ final class EditorModel: Identifiable {
                 self.phase = .ready
                 self.isRedecoding = false
                 self.render()
+                if initial { self.app.prefetchPreviews(around: self.asset) }
                 self.resolveAutoStraighten()
                 self.scheduleRedecodeIfNeeded()
             } catch is CancellationError {
@@ -1280,17 +1369,26 @@ final class EditorModel: Identifiable {
         saveDraft()
     }
 
-    /// Keeps unsaved edits on disk, so a crash or a killed app doesn't lose them.
+    /// Keeps unsaved edits on disk, so a crash or a killed app doesn't lose them,
+    /// with the undo steps up to now, so recovering from a crash can leave the last
+    /// ones out (redo steps aren't kept).
     private func saveDraft() {
         let recipe = self.recipe, saved = self.savedParams, baseline = self.storedBaseline, id = asset.id, previous = draftWrite
+        var steps = history.prefix(historyIndex + 1).suffix(DraftHistory.limit + 1).map { (label: $0.label, date: $0.date, recipe: $0.recipe) }
+        if let last = steps.last, last.recipe.params != recipe.params { steps.append((label: "Change", date: Date(), recipe: recipe)) }
         draftWrite = Task.detached(priority: .utility) {
             await previous?.value  // In order, so an older write never lands last.
             if recipe.params == saved {
                 RecipeDrafts.shared.clear(for: id)
             } else {
-                RecipeDrafts.shared.save(recipe, for: id, baseline: baseline)
+                RecipeDrafts.shared.save(recipe, for: id, baseline: baseline, history: DraftHistory(steps))
             }
         }
+    }
+
+    /// An undo history from recovered steps.
+    private static func steps(_ recipes: [(label: String, date: Date, recipe: Recipe)]) -> [Step] {
+        recipes.map { Step(label: $0.label, recipe: $0.recipe, date: $0.date) }
     }
 
     func undo() {
@@ -1433,13 +1531,79 @@ final class EditorModel: Identifiable {
 
     // MARK: Copy, paste, presets
 
+    // MARK: Copy
+
+    /// Whether Copy can copy this photo's edits now. The button is never disabled:
+    /// tapping it when it can't says why, and pressing and holding says what it copies.
+    enum CopyState: Equatable {
+        case ready
+        /// The photo is still loading; a copy asked for now happens once its edit is read.
+        case waitingToOpen
+        case blocked(String)
+
+        var isBlocked: Bool {
+            if case .blocked = self { return true }
+            return false
+        }
+    }
+
+    var copyState: CopyState {
+        if safeOpenRecovery != nil {
+            return .blocked("LightEditor set this photo's edits aside after it quit unexpectedly. Restore or discard them first.")
+        }
+        if case .failed = phase { return .blocked("The photo didn't open, so its edits couldn't be read.") }
+        if isOpening || info == nil { return .waitingToOpen }
+        return .ready
+    }
+
+    /// What Copy copies, or why it can't: shown when the button is pressed and held.
+    var copyExplanation: String {
+        switch copyState {
+        case .ready:
+            recipe.isIdentity
+                ? "This photo has no edits yet. Copying it and pasting resets the photos you paste to."
+                : "Copies \(recipe.editSummary)."
+        case .waitingToOpen:
+            "The photo is still loading. Copy now, and its edits are copied as soon as they're read."
+        case .blocked(let reason):
+            reason
+        }
+    }
+
+    /// Set when Copy was tapped while the photo was loading.
+    @ObservationIgnored private var pendingCopy = false
+
     func copyEdits() {
-        app.copy(recipe, from: filename, defaults: defaults)
+        switch copyState {
+        case .ready:
+            pendingCopy = false
+            app.copy(recipe, from: filename, defaults: defaults)
+        case .waitingToOpen:
+            pendingCopy = true
+            app.showToast("Copying once the photo has loaded")
+        case .blocked(let reason):
+            app.showToast("Can't copy: \(reason)")
+        }
+    }
+
+    /// Finishes a copy asked for while the photo was loading, once its edit is known.
+    private func finishPendingCopy() {
+        guard pendingCopy else { return }
+        pendingCopy = false
+        if copyState == .ready {
+            app.copy(recipe, from: filename, defaults: defaults)
+        } else if case .blocked(let reason) = copyState {
+            app.showToast("Couldn't copy: \(reason)")
+        }
     }
 
     func paste(_ clip: RecipeClip, groups: Set<PasteGroup>, mode: PasteMode) {
+        paste(clip, tools: EditTool.tools(in: groups), mode: mode)
+    }
+
+    func paste(_ clip: RecipeClip, tools: Set<EditTool>, mode: PasteMode) {
         clearPresetPreview()
-        recipe = recipe.pasting(clip, groups: groups, mode: mode, targetDefaults: defaults, stamp: app.clock.now())
+        recipe = recipe.pasting(clip, tools: tools, mode: mode, targetDefaults: defaults, stamp: app.clock.now())
         pushHistory(label: "Paste from \(clip.sourceName)")
         resolveAutoStraighten()
     }
@@ -1500,6 +1664,28 @@ final class EditorModel: Identifiable {
     }
 
     func setCropLive(_ geometry: CropGeometry) { setLive(.crop, .crop(geometry)) }
+
+    /// Set when Free is picked in the crop tool, until it closes.
+    var choseFreeCrop = false
+
+    /// The aspect ratio the crop keeps. A photo not cropped yet keeps its original
+    /// shape until Free (or another ratio) is picked, on every platform; a crop made
+    /// before keeps the ratio it was made with, Free included.
+    var effectiveCropAspect: AspectRatio? {
+        if let aspect = crop.aspect { return aspect }
+        if !choseFreeCrop && crop.rect.isFull { return originalCropAspect }
+        return nil
+    }
+
+    /// The original's shape in lowest terms, turned with the photo.
+    var originalCropAspect: AspectRatio {
+        let size = info?.nativeSize ?? CGSize(width: 3, height: 2)
+        func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+        let width = max(Int(size.width), 1), height = max(Int(size.height), 1)
+        let divisor = max(gcd(width, height), 1)
+        let aspect = AspectRatio(width / divisor, height / divisor)
+        return crop.quarterTurns % 2 == 0 ? aspect : AspectRatio(aspect.height, aspect.width)
+    }
 
     /// Turns the photo a quarter turn, counter-clockwise unless `clockwise`: the crop,
     /// perspective and corners turn with it, as one history step.
@@ -1611,6 +1797,7 @@ final class EditorModel: Identifiable {
         let luts = app.lutStore
         let previouslySaved = savedParams
         savedParams = recipe.params
+        app.previews.remove(session.asset.id)
         if let info { app.previousEdit = RecipeClip(recipe: recipe, sourceName: filename, sourceDefaults: info.defaults) }
         let app = self.app
         // A save paused in the background (RenderAvailability) resumes in the
@@ -1799,6 +1986,7 @@ final class EditorModel: Identifiable {
 
     func close() {
         retryTask?.cancel()
+        quickPreviewTask?.cancel()
         decodeTask?.cancel()
         decodeJob?.cancel()
         redecodeDebounce?.cancel()

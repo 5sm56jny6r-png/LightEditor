@@ -2,6 +2,9 @@ import CoreGraphics
 import EditorCore
 import Foundation
 import Observation
+#if os(iOS)
+import UIKit
+#endif
 
 /// App-wide state: the library, jobs, clipboard and presets.
 ///
@@ -43,6 +46,9 @@ final class AppModel {
     var previousEdit: RecipeClip?
     /// Thumbnails rendered by a bulk edit before Photos has the full render.
     var pendingThumbnails: [String: CGImage] = [:]
+    /// Thumbnails and previews already in memory, so a photo being opened shows at once.
+    @ObservationIgnored let previews = PreviewCache()
+    @ObservationIgnored private var prefetch: (task: Task<Void, Never>, index: Int)?
 
     private(set) var userPresets: [Preset] = []
     private(set) var luts: [LUTRef] = []
@@ -100,6 +106,11 @@ final class AppModel {
             }
         }
         Task.detached(priority: .utility) { Kernels.warmUp() }
+        #if os(iOS)
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { [previews] _ in
+            previews.removeAll()
+        }
+        #endif
         remote.attach(self)
         locations = locationStore.all
         FeedbackCenter.shared.context = { [weak self] in self?.feedbackContext() ?? [] }
@@ -270,6 +281,7 @@ final class AppModel {
         albums = []
         assets = .empty
         pendingThumbnails = [:]
+        previews.removeAll()
         authorization = newLibrary.authorizationStatus()
         Task { await loadLibrary() }
     }
@@ -431,11 +443,34 @@ final class AppModel {
         self.editing = assets[next]
     }
 
+    /// Fetches previews of the photos either side of the open one, the next in the
+    /// direction of travel first, so moving to one shows it at once. Called once the
+    /// open photo has decoded, so it never competes with that.
+    func prefetchPreviews(around asset: PhotoAsset) {
+        // Over the peer link a preview costs the other device's time and bandwidth.
+        guard remoteLibrary == nil, let index = assets.index(of: asset.id) else { return }
+        let direction = index < (prefetch?.index ?? index) ? -1 : 1
+        prefetch?.task.cancel()
+        let previews = self.previews, library = self.library
+        let targets = PreviewCache.neighbors(of: index, count: assets.count, direction: direction)
+            .map { assets[$0] }
+            .filter { !previews.hasPreview(for: $0) }
+        let task = Task.detached(priority: .utility) {
+            for target in targets {
+                guard !Task.isCancelled else { return }
+                if let image = await library.quickPreview(for: target, maxPixelSize: PreviewCache.previewPixels) {
+                    previews.insertPreview(image, for: target)
+                }
+            }
+        }
+        prefetch = (task, index)
+    }
+
     // MARK: Clipboard
 
     func copy(_ recipe: Recipe, from filename: String, defaults: PhotoDefaults) {
         clipboard = RecipeClip(recipe: recipe, sourceName: filename, sourceDefaults: defaults)
-        showToast("Edits copied · Paste on any photo")
+        showToast(recipe.isIdentity ? "Copied: no edits · Pasting resets to the original" : "Edits copied · Paste on any photo")
     }
 
     private func persistClipboard() {
@@ -641,7 +676,7 @@ final class AppModel {
     /// The .cube files a bulk change needs, for renders on another device.
     private func lutFiles(for change: BulkChange) -> [LUTFile] {
         switch change {
-        case .paste(let clip, _, _): clip.recipe.lutFiles(from: lutStore)
+        case .paste(let clip, _, _, _): clip.recipe.lutFiles(from: lutStore)
         case .preset(let preset, _): Recipe().applying(preset, amount: 1, defaults: .generic, stamp: clock.now()).lutFiles(from: lutStore)
         case .values, .cameraLook, .reset: []
         }

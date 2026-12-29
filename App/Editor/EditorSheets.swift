@@ -65,32 +65,33 @@ struct CropTools: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            chip("Free", selected: model.crop.aspect == nil) { setAspect(nil) }
-                            chip("Original", selected: model.crop.aspect.map { abs($0.value - originalAspect.value) < 0.001 } ?? false) {
-                                setAspect(originalAspect)
-                            }
-                            ForEach(AspectRatio.presets, id: \.self) { aspect in
-                                let oriented = orient(aspect)
-                                chip(aspect == AspectRatio(65, 24) ? "\(oriented) XPan" : oriented.description,
-                                     selected: model.crop.aspect == oriented) { setAspect(oriented) }
+                            let aspect = model.effectiveCropAspect
+                            let isOriginal = aspect.map { abs($0.value - originalAspect.value) < 0.001 } ?? false
+                            chip("Free", selected: aspect == nil) { setAspect(nil) }
+                            chip("Original", selected: isOriginal) { setAspect(originalAspect) }
+                            // One chip lit: on a 3:2 photo, Original rather than 3:2 too.
+                            ForEach(AspectRatio.presets, id: \.self) { preset in
+                                let oriented = orient(preset)
+                                chip(preset == AspectRatio(65, 24) ? "\(oriented) XPan" : oriented.description,
+                                     selected: aspect == oriented && !isOriginal) { setAspect(oriented) }
                             }
                             if let custom = customAspect {
                                 chip(custom.description, selected: true) { customizing = true }
                             }
                             chip("Custom…", selected: false) {
-                                customWidth = model.crop.aspect.map { "\($0.width)" } ?? ""
-                                customHeight = model.crop.aspect.map { "\($0.height)" } ?? ""
+                                customWidth = aspect.map { "\($0.width)" } ?? ""
+                                customHeight = aspect.map { "\($0.height)" } ?? ""
                                 customizing = true
                             }
                             // Swaps the crop between portrait and landscape; Rotate turns the photo.
                             Button {
-                                if let aspect = model.crop.aspect { setAspect(AspectRatio(aspect.height, aspect.width)) }
+                                if let aspect { setAspect(AspectRatio(aspect.height, aspect.width)) }
                             } label: {
-                                Image(systemName: (model.crop.aspect?.value ?? model.frameAspect) < 1 ? "rectangle.landscape.rotate" : "rectangle.portrait.rotate")
+                                Image(systemName: (aspect?.value ?? model.frameAspect) < 1 ? "rectangle.landscape.rotate" : "rectangle.portrait.rotate")
                                     .frame(width: Theme.minTouch, height: Theme.minTouch)
                                     .contentShape(Rectangle())
                             }
-                            .disabled(model.crop.aspect == nil)
+                            .disabled(aspect == nil)
                             .accessibilityLabel("Swap crop orientation")
                             .accessibilityHint("Switches the crop between portrait and landscape")
                             .accessibilityIdentifier("aspect.swap")
@@ -111,12 +112,23 @@ struct CropTools: View {
                         .disabled(model.isLeveling)
                         .accessibilityHint("Levels the photo from the camera's level, or Apple's horizon detection")
                         .accessibilityIdentifier("straighten.auto")
+                        // Two points on the photo along something level or upright.
+                        let lineButton = Button { model.toggleLevelLine() } label: {
+                            Label("Line", systemImage: "line.diagonal")
+                        }
+                        .buttonStyle(PillButtonStyle(selected: model.isDrawingLevelLine))
+                        .fixedSize()
+                        .accessibilityLabel("Level by line")
+                        .accessibilityHint("Place two points on the photo along something that should be level or upright")
+                        .accessibilityAddTraits(model.isDrawingLevelLine ? .isSelected : [])
+                        .accessibilityIdentifier("straighten.line")
                         let angle = Text(String(format: "%.1f°", model.crop.angle)).valueStyle().fixedSize()
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
                                 Text("Straighten").foregroundStyle(Theme.textPrimary).fixedSize()
                                 if let method = model.crop.auto?.method { straightenBadge(method.displayName) }
                                 Spacer(minLength: 4)
+                                lineButton
                                 autoButton
                                 angle
                             }
@@ -128,6 +140,7 @@ struct CropTools: View {
                                 }
                                 HStack(spacing: 8) {
                                     if let method = model.crop.auto?.method { straightenBadge(method.displayName) }
+                                    lineButton
                                     autoButton
                                 }
                             }
@@ -230,20 +243,12 @@ struct CropTools: View {
 
     /// The current aspect when it isn't one of the presets or the original.
     private var customAspect: AspectRatio? {
-        guard let aspect = model.crop.aspect else { return nil }
+        guard let aspect = model.effectiveCropAspect else { return nil }
         let known = AspectRatio.presets.flatMap { [$0, AspectRatio($0.height, $0.width)] } + [originalAspect]
         return known.contains(aspect) ? nil : aspect
     }
 
-    /// The original's shape, turned with the photo.
-    private var originalAspect: AspectRatio {
-        let size = model.info?.nativeSize ?? CGSize(width: 3, height: 2)
-        let divisor = gcd(Int(size.width), Int(size.height))
-        let aspect = AspectRatio(max(Int(size.width) / max(divisor, 1), 1), max(Int(size.height) / max(divisor, 1), 1))
-        return model.crop.quarterTurns % 2 == 0 ? aspect : AspectRatio(aspect.height, aspect.width)
-    }
-
-    private func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+    private var originalAspect: AspectRatio { model.originalCropAspect }
 
     /// Presets match the photo's orientation by default.
     private func orient(_ aspect: AspectRatio) -> AspectRatio {
@@ -252,6 +257,7 @@ struct CropTools: View {
     }
 
     private func setAspect(_ aspect: AspectRatio?) {
+        model.choseFreeCrop = aspect == nil
         var geometry = model.crop
         geometry.aspect = aspect
         if let aspect { geometry.rect = CropMath.centered(aspect: aspect.value, frameAspect: model.frameAspect) }
@@ -272,6 +278,7 @@ struct CropTools: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("aspect.\(title)")
     }
 }
@@ -456,19 +463,19 @@ struct ExportSheet: View {
     }
 }
 
-/// Choose which paste groups to apply, and how.
+/// Chooses what to paste. Its rows come from the edit taxonomy (`PasteGroup` →
+/// `EditTool`), so a new tool shows up here without touching this view: one row per
+/// group, which opens to tick single tools. Each row says what the copied photo
+/// changed in it.
 struct PasteSheet: View {
     let clip: RecipeClip
     let count: Int
     var allowsAdjust = true
-    let onPaste: (Set<PasteGroup>, PasteMode) -> Void
+    let onPaste: (Set<EditTool>, PasteMode) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var groups = PasteGroup.defaultSelection
+    @State private var tools = EditTool.tools(in: PasteGroup.defaultSelection)
     @State private var mode: PasteMode = .set
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    #endif
+    @State private var expanded: Set<PasteGroup> = []
 
     var body: some View {
         NavigationStack {
@@ -483,25 +490,13 @@ struct PasteSheet: View {
                         .accessibilityIdentifier("paste.mode")
                     }
                 } footer: {
-                    if mode == .adjust {
-                        Text("Adds each change relative to its default, e.g. +0.3 EV, on top of every photo's own edits.")
-                    }
+                    Text(mode == .adjust
+                        ? "Adds each change relative to its default, e.g. +0.3 EV, on top of every photo's own edits."
+                        : "Ticked tools the copied photo left alone are reset on the photos you paste to.")
                 }
                 Section {
-                    ForEach(rows, id: \.title) { row in
-                        Toggle(isOn: Binding(
-                            get: { row.groups.isSubset(of: groups) },
-                            set: { on in if on { groups.formUnion(row.groups) } else { groups.subtract(row.groups) } }
-                        )) {
-                            VStack(alignment: .leading) {
-                                Text(row.title)
-                                if let subtitle = row.subtitle {
-                                    Text(subtitle).font(.caption).foregroundStyle(Theme.textSecondary)
-                                }
-                            }
-                        }
-                        .toggleStyle(CheckboxToggleStyle())
-                        .accessibilityIdentifier("paste.group.\(row.title)")
+                    ForEach(PasteGroup.allCases) { group in
+                        groupRow(group)
                     }
                 }
                 .themedListRows()
@@ -509,15 +504,17 @@ struct PasteSheet: View {
             .themedSheetList()
             .safeAreaInset(edge: .bottom) {
                 Button {
-                    onPaste(groups, mode)
+                    onPaste(tools, mode)
                     dismiss()
                 } label: {
                     Text(count == 1 ? "Paste" : "Paste to \(count) photos").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(AccentButtonStyle())
-                .disabled(groups.isEmpty)
+                .disabled(tools.isEmpty)
                 .padding()
                 .accessibilityIdentifier("paste.confirm")
+                // Rows scroll under the button; a bar keeps them from showing through.
+                .themedBarBackground()
             }
             .navigationTitle(count == 1 ? "Paste edits" : "Paste edits to \(count) photos")
             #if os(iOS)
@@ -526,6 +523,9 @@ struct PasteSheet: View {
             .safeAreaInset(edge: .top) {
                 Text("From \(clip.sourceName) · copied \(clip.copiedAt.formatted(.relative(presentation: .named)))")
                     .font(.caption).foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 4)
+                    .themedBarBackground()
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -535,26 +535,144 @@ struct PasteSheet: View {
         .presentationDetents(detents)
     }
 
-    /// Full height on iPhone: at half height an iPhone SE laid the sheet out taller than
-    /// it showed, hiding the title, Cancel and Paste (found by JourneyTests).
+    /// Full height on iPhone and iPad: at half height an iPhone SE laid the sheet out
+    /// taller than it showed, hiding the title, Cancel and Paste (found by JourneyTests),
+    /// and an iPad held sideways showed five of the twelve groups.
     private var detents: Set<PresentationDetent> {
         #if os(iOS)
-        (sizeClass == .compact || verticalSizeClass == .compact) ? [.large] : [.medium, .large]
+        [.large]
         #else
         [.medium, .large]
         #endif
     }
 
-    private var rows: [(title: String, subtitle: String?, groups: Set<PasteGroup>)] {
-        [
-            ("White balance", nil, [.whiteBalance]),
-            ("Light", nil, [.light]),
-            ("Color and grading", nil, [.color, .grade, .effects]),
-            ("Film LUT (.cube)", nil, [.filmLUT]),
-            ("Detail and noise", "Re-decodes, slower", [.detail]),
-            ("Masks", "AI masks re-detect on each photo", [.masks]),
-            ("Crop", "Per photo", [.crop]),
-        ]
+    /// A group's row, and for a group of several tools a chevron that shows a row
+    /// for each, to paste only some.
+    @ViewBuilder
+    private func groupRow(_ group: PasteGroup) -> some View {
+        let groupTools = group.tools
+        if groupTools.count > 1 {
+            let isExpanded = expanded.contains(group)
+            HStack(spacing: 4) {
+                groupToggle(group, tools: groupTools)
+                Button {
+                    withAnimation(.snappy) {
+                        if isExpanded { expanded.remove(group) } else { expanded.insert(group) }
+                    }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: Theme.minTouch, height: Theme.minTouch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isExpanded ? "Hide \(group.displayName) tools" : "Show \(group.displayName) tools")
+                .accessibilityIdentifier("paste.expand.\(group.rawValue)")
+            }
+            if isExpanded {
+                ForEach(groupTools) { tool in
+                    toolRow(tool).padding(.leading, 20).padding(.trailing, Theme.minTouch + 4)
+                }
+            }
+        } else {
+            // Room where the chevron would be, so every row's check lines up.
+            groupToggle(group, tools: groupTools)
+                .padding(.trailing, Theme.minTouch + 4)
+        }
+    }
+
+    private func groupToggle(_ group: PasteGroup, tools groupTools: [EditTool]) -> some View {
+        let ticked = groupTools.filter(tools.contains).count
+        let state: CheckState = ticked == 0 ? .off : (ticked == groupTools.count ? .on : .mixed)
+        return Button {
+            if state == .on { tools.subtract(groupTools) } else { tools.formUnion(groupTools) }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(group.displayName).foregroundStyle(Theme.textPrimary)
+                    if let detail = detail(for: group, tools: groupTools) {
+                        Text(detail).font(.caption).foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer()
+                CheckMark(state: state)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(state == .on ? .isSelected : [])
+        .accessibilityValue(state == .mixed ? "Some" : "")
+        .accessibilityIdentifier("paste.group.\(group.rawValue)")
+    }
+
+    private func toolRow(_ tool: EditTool) -> some View {
+        Button {
+            if tools.contains(tool) { tools.remove(tool) } else { tools.insert(tool) }
+        } label: {
+            HStack {
+                Text(tool.displayName).foregroundStyle(Theme.textPrimary)
+                if clip.recipe.edits(tool) {
+                    Text("Edited")
+                        .font(.caption2.weight(.medium))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Theme.accentBadgeBackground, in: Capsule())
+                        .foregroundStyle(Theme.accent)
+                }
+                Spacer()
+                CheckMark(state: tools.contains(tool) ? .on : .off)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(tools.contains(tool) ? .isSelected : [])
+        .accessibilityIdentifier("paste.tool.\(tool.rawValue)")
+    }
+
+    /// What the copied photo changed in the group ("Bloom, Halation · 2 masks"), then
+    /// the group's own note ("Re-decodes, slower").
+    private func detail(for group: PasteGroup, tools groupTools: [EditTool]) -> String? {
+        var parts: [String] = []
+        let edited = groupTools.filter(clip.recipe.edits)
+        switch group {
+        case .masks:
+            let masks = clip.recipe.masks.count
+            if masks > 0 { parts.append(masks == 1 ? "1 mask" : "\(masks) masks") }
+        case .retouch:
+            let spots = clip.recipe.retouches.count
+            if spots > 0 { parts.append(spots == 1 ? "1 spot" : "\(spots) spots") }
+        default:
+            if groupTools.count > 1, !edited.isEmpty { parts.append(edited.map(\.displayName).joined(separator: ", ")) }
+        }
+        if edited.isEmpty { parts.append("Not edited") }
+        if let subtitle = group.subtitle { parts.append(subtitle) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// A round checkmark: on, off, or mixed for a group with some of its tools ticked.
+private enum CheckState { case on, off, mixed }
+
+private struct CheckMark: View {
+    let state: CheckState
+
+    private var symbol: String {
+        switch state {
+        case .on: "checkmark.circle.fill"
+        case .mixed: "minus.circle.fill"
+        case .off: "circle"
+        }
+    }
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.title3)
+            .foregroundStyle(state == .off ? Theme.textSecondary : Theme.accent)
+            .accessibilityHidden(true)
     }
 }
 

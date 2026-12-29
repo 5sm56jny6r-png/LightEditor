@@ -446,8 +446,7 @@ struct PresetsPanel: View {
             Button("Save") {
                 let name = newName.trimmingCharacters(in: .whitespaces)
                 // A preset is a look: never crop, detail, saved size, border or watermark.
-                let excluded: Set<PasteGroup> = [.crop, .detail, .photosCopy, .finishing]
-                model.app.savePreset(named: name.isEmpty ? "My preset" : name, from: model.recipe, groups: Set(PasteGroup.allCases).subtracting(excluded))
+                model.app.savePreset(named: name.isEmpty ? "My preset" : name, from: model.recipe, groups: Set(PasteGroup.allCases.filter(\.isSavedInNewPresets)))
             }
             Button("Cancel", role: .cancel) {}
         } message: {

@@ -4,7 +4,10 @@ import Foundation
 
 /// A change applied to many photos at once.
 public enum BulkChange: Sendable, Codable {
-    case paste(RecipeClip, groups: Set<PasteGroup>, mode: PasteMode)
+    /// `tools`, when set, narrows `groups` to some of their tools. It's optional so a
+    /// phone running an older version, which doesn't know it, still reads the message
+    /// (and pastes the whole groups).
+    case paste(RecipeClip, groups: Set<PasteGroup>, mode: PasteMode, tools: Set<EditTool>? = nil)
     case values([ParamKey: Double], mode: PasteMode)
     /// Fitted to each photo's camera (`Preset.fitted(to:)`).
     case preset(Preset, amount: Double)
@@ -13,11 +16,17 @@ public enum BulkChange: Sendable, Codable {
     case cameraLook(amount: Double)
     case reset
 
+    /// A paste of some tools. Whole groups go without `tools`, as every version reads them.
+    public static func pasting(_ clip: RecipeClip, tools: Set<EditTool>, mode: PasteMode) -> BulkChange {
+        let groups = Set(tools.map(\.group))
+        return .paste(clip, groups: groups, mode: mode, tools: EditTool.tools(in: groups) == tools ? nil : tools)
+    }
+
     func apply(to recipe: Recipe, info: SourceInfo, stamp: HLCStamp) -> Recipe {
         let defaults = info.defaults
         return switch self {
-        case .paste(let clip, let groups, let mode):
-            recipe.pasting(clip, groups: groups, mode: mode, targetDefaults: defaults, stamp: stamp)
+        case .paste(let clip, let groups, let mode, let tools):
+            recipe.pasting(clip, tools: tools ?? EditTool.tools(in: groups), mode: mode, targetDefaults: defaults, stamp: stamp)
         case .values(let values, let mode):
             recipe.applying(values, mode: mode, defaults: defaults, stamp: stamp)
         case .preset(let preset, let amount):

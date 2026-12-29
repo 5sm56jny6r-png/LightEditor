@@ -186,3 +186,7 @@ See "Files and folders" in DESIGN.md. Edit RAWs in any folder in Files, in place
 - [ ] **M5.7 Smaller masks.** Round brush points (and other mask coordinates) to 5 decimals when encoding, so recipes stored in Photos and in sidecars get smaller. Old recipes decode unchanged.
   - Accept: `StoredEditsTests` pass; the 3-mask fixture's encoded size drops from about 36 KB to about 15 KB; previews and exports match within the render goldens' tolerance.
 - [ ] **M5.8 Remote folders.** While sharing, the phone lists its locations alongside Photos, and the iPad can open and edit them through `RemoteHost`.
+
+- [x] **Editing feedback, 2026-12-28** (user request). Copy that always works and says why it can't, a paste sheet built from one edit taxonomy (group → tool → parameter, so new effects join it), Crop opening on Original everywhere, Crop and Retouch in the iPad and Mac inspector, a filmstrip that can be hidden, straighten by line with a loupe, crash recovery that can leave out the last steps, and photos that show at once when opened from the filmstrip (see the DESIGN decisions of 2026-12-28).
+  - Done: `EditTool` with `EditToolTests`, `LevelLine` with `LevelLineTests`, `DraftHistory` with `DraftHistoryTests`, `PreviewCache` with `PreviewCacheTests`; `InterruptionTests.testRestoringAfterACrashCanLeaveOutTheLastStep`; demo tours in `FeatureTourTests`.
+  - Not yet: how much sooner a photo shows on the M1 iPad, which only a device can say.

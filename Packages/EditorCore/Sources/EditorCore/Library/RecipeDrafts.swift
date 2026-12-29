@@ -43,6 +43,9 @@ public struct DraftBaseline: RawRepresentable, Codable, Sendable, Hashable {
 /// doesn't lose them. Edits reach the library only when the photo is closed or
 /// the app goes to the background; saving clears the draft.
 ///
+/// A draft also keeps its recent undo steps (`DraftHistory`), so after a crash the
+/// edit can come back without the last steps, and undo keeps working after a restore.
+///
 /// Each draft records the `DraftBaseline` of the stored edit it started from. On
 /// open, a draft whose baseline no longer matches the library's current stored
 /// edit (for instance, a deleted `.lightedit` sidecar or an edit made on another
@@ -67,9 +70,10 @@ public struct RecipeDrafts: Sendable {
         return directory.appending(path: digest.prefix(16).map { String(format: "%02x", $0) }.joined() + ".json")
     }
 
-    /// Saves `recipe` along with the `baseline` stored edit it started from.
-    public func save(_ recipe: Recipe, for assetID: String, baseline: DraftBaseline = .none) {
-        guard let url = url(for: assetID), let data = encodeEnvelope(recipe: recipe, baseline: baseline) else { return }
+    /// Saves `recipe` along with the `baseline` stored edit it started from, and the
+    /// undo steps that led to it.
+    public func save(_ recipe: Recipe, for assetID: String, baseline: DraftBaseline = .none, history: DraftHistory? = nil) {
+        guard let url = url(for: assetID), let data = encodeEnvelope(recipe: recipe, baseline: baseline, history: history) else { return }
         try? data.write(to: url, options: .atomic)
     }
 
@@ -77,6 +81,12 @@ public struct RecipeDrafts: Sendable {
     public func load(for assetID: String) -> Recipe? {
         guard let url = url(for: assetID), let data = try? Data(contentsOf: url) else { return nil }
         return decode(data)?.recipe
+    }
+
+    /// A draft with its undo steps, if it was saved with them.
+    public struct Draft: Sendable, Equatable {
+        public var recipe: Recipe
+        public var history: DraftHistory?
     }
 
     /// Loads a draft only if its starting baseline matches `currentBaseline`.
@@ -87,6 +97,11 @@ public struct RecipeDrafts: Sendable {
     /// - Legacy v1 drafts without a baseline remain readable and are migrated on
     ///   disk to the v2 envelope tagged with `currentBaseline`.
     public func load(for assetID: String, matching currentBaseline: DraftBaseline) -> Recipe? {
+        loadDraft(for: assetID, matching: currentBaseline)?.recipe
+    }
+
+    /// `load(for:matching:)` with the draft's undo steps.
+    public func loadDraft(for assetID: String, matching currentBaseline: DraftBaseline) -> Draft? {
         guard let url = url(for: assetID), let data = try? Data(contentsOf: url) else { return nil }
         guard let loaded = decode(data) else {
             try? FileManager.default.removeItem(at: url)
@@ -95,13 +110,13 @@ public struct RecipeDrafts: Sendable {
         guard let recorded = loaded.baseline else {
             // Migrate legacy draft file to v2 with the current baseline.
             save(loaded.recipe, for: assetID, baseline: currentBaseline)
-            return loaded.recipe
+            return Draft(recipe: loaded.recipe, history: nil)
         }
         guard recorded == currentBaseline else {
             try? FileManager.default.removeItem(at: url)
             return nil
         }
-        return loaded.recipe
+        return Draft(recipe: loaded.recipe, history: loaded.history)
     }
 
     /// The baseline recorded on disk for `assetID`, or nil if none (missing or legacy v1).
@@ -120,31 +135,42 @@ public struct RecipeDrafts: Sendable {
 
     // MARK: Envelope codec
 
-    private static let currentDraftVersion = 2
+    /// 3 adds `history`, which version 2 readers skip.
+    private static let currentDraftVersion = 3
 
-    private func encodeEnvelope(recipe: Recipe, baseline: DraftBaseline) -> Data? {
+    private func encodeEnvelope(recipe: Recipe, baseline: DraftBaseline, history: DraftHistory?) -> Data? {
         guard let recipeData = try? RecipeCodec.encode(recipe),
               let recipeObject = try? JSONSerialization.jsonObject(with: recipeData) else { return nil }
-        let envelope: [String: Any] = [
+        var envelope: [String: Any] = [
             "draftVersion": Self.currentDraftVersion,
             "baseline": baseline.rawValue,
             "recipe": recipeObject,
         ]
+        if let history, !history.steps.isEmpty,
+           let historyData = try? JSONEncoder().encode(history),
+           let historyObject = try? JSONSerialization.jsonObject(with: historyData) {
+            envelope["history"] = historyObject
+        }
         return try? JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys, .withoutEscapingSlashes])
     }
 
-    private func decode(_ data: Data) -> (recipe: Recipe, baseline: DraftBaseline?)? {
+    private func decode(_ data: Data) -> (recipe: Recipe, baseline: DraftBaseline?, history: DraftHistory?)? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         if object["draftVersion"] != nil,
            let baselineString = object["baseline"] as? String,
            let recipeObject = object["recipe"],
            let recipeData = try? JSONSerialization.data(withJSONObject: recipeObject),
            let recipe = try? RecipeCodec.decode(recipeData) {
-            return (recipe, DraftBaseline(rawValue: baselineString))
+            // Steps that don't read back (say, from a newer version) only lose the
+            // choice of leaving some out; the draft itself still restores.
+            let history = object["history"]
+                .flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+                .flatMap { try? JSONDecoder().decode(DraftHistory.self, from: $0) }
+            return (recipe, DraftBaseline(rawValue: baselineString), history)
         }
         // Legacy v1 format: raw RecipeCodec JSON at top level.
         guard let recipe = try? RecipeCodec.decode(data) else { return nil }
-        return (recipe, nil)
+        return (recipe, nil, nil)
     }
 }
 

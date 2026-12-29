@@ -104,7 +104,7 @@ struct CompactEditorView: View {
         .sheet(isPresented: $model.showSavedImage) { SavedImageSheet(model: model) }
         .sheet(isPresented: $model.showPaste) {
             if let clip = model.app.clipboard {
-                PasteSheet(clip: clip, count: 1) { groups, mode in model.paste(clip, groups: groups, mode: mode) }
+                PasteSheet(clip: clip, count: 1) { tools, mode in model.paste(clip, tools: tools, mode: mode) }
             }
         }
     }
@@ -360,10 +360,7 @@ struct CompactEditorView: View {
         let showTitles = density == .full || density == .compactLabels
         let copyTitle = density == .compactLabels ? "Copy" : "Copy edits"
         return HStack(spacing: 4) {
-            bottomButton(copyTitle, accessibilityLabel: "Copy edits", systemImage: "doc.on.doc", id: "copy", showTitle: showTitles) {
-                model.copyEdits()
-            }
-            .disabled(model.recipe.isIdentity)
+            copyButton(copyTitle, showTitle: showTitles)
             Spacer(minLength: 2)
             bottomButton("Crop", accessibilityLabel: "Crop", systemImage: "crop.rotate", id: "crop", showTitle: showTitles) {
                 model.isCropping = true
@@ -427,31 +424,52 @@ struct CompactEditorView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 2) {
-                Image(systemName: systemImage)
-                    .font(.body)
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                if showTitle {
-                    Text(title)
-                        .font(.caption2)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-            }
-            .padding(.horizontal, showTitle ? (showButtonShapes ? 6 : 2) : 0)
-            .frame(minWidth: Theme.minTouch, minHeight: Theme.minTouch)
-            .contentShape(Rectangle())
+            bottomButtonLabel(title, systemImage: systemImage, showTitle: showTitle)
         }
-        .buttonStyle(ChromeButtonStyle(
-            shapePadding: showTitle
-                ? EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
-                : EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4),
-            cornerRadius: showTitle ? 10 : nil
-        ))
+        .buttonStyle(bottomButtonStyle(showTitle: showTitle))
         .fixedSize()
         .accessibilityLabel(accessibilityLabel)
         .chromeLargeContentViewer(accessibilityLabel, systemImage: systemImage)
         .accessibilityIdentifier("editor.\(id)")
+    }
+
+    /// Copy edits: a tap copies, or says why it can't; press and hold says what it copies.
+    private func copyButton(_ title: String, showTitle: Bool) -> some View {
+        CopyEditsMenu(model: model) {
+            bottomButtonLabel(title, systemImage: "doc.on.doc", showTitle: showTitle)
+        }
+        .menuStyle(.button)
+        .buttonStyle(bottomButtonStyle(showTitle: showTitle))
+        .fixedSize()
+        .accessibilityLabel("Copy edits")
+        .chromeLargeContentViewer("Copy edits", systemImage: "doc.on.doc")
+        .accessibilityIdentifier("editor.copy")
+    }
+
+    private func bottomButtonLabel(_ title: String, systemImage: String, showTitle: Bool) -> some View {
+        VStack(spacing: 2) {
+            Image(systemName: systemImage)
+                .font(.body)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            if showTitle {
+                Text(title)
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, showTitle ? (showButtonShapes ? 6 : 2) : 0)
+        .frame(minWidth: Theme.minTouch, minHeight: Theme.minTouch)
+        .contentShape(Rectangle())
+    }
+
+    private func bottomButtonStyle(showTitle: Bool) -> ChromeButtonStyle {
+        ChromeButtonStyle(
+            shapePadding: showTitle
+                ? EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
+                : EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4),
+            cornerRadius: showTitle ? 10 : nil
+        )
     }
 }
 
@@ -620,6 +638,7 @@ struct EditorMoreMenu: View {
 // MARK: - iPad and Mac
 
 /// The regular-width editor: filmstrip, photo with a view bar, and an inspector.
+/// Crop and Retouch take over the inspector, so the photo keeps its size.
 struct WorkspaceEditorView: View {
     /// Below this the filmstrip, photo and inspector don't fit side by side; see `RootView`.
     static let minimumWidth: CGFloat = 1100
@@ -635,13 +654,16 @@ struct WorkspaceEditorView: View {
     @Environment(\.interfaceTheme) private var interfaceTheme
     @State private var showInspector = true
     @State private var showHistory = false
+    /// The filmstrip can be hidden to give the photo its width (an 11-inch iPad in
+    /// landscape). Remembered across photos and launches.
+    @AppStorage("editor.showsFilmstrip") private var showsFilmstrip = true
 
     var body: some View {
         Group {
             if model.fullScreen {
                 photoColumn
             } else {
-                switch filmstrip {
+                switch showsFilmstrip ? filmstrip : nil {
                 case .vertical:
                     HStack(spacing: 0) {
                         Filmstrip(app: model.app, current: model.asset.id, axis: .vertical, onSelect: onSelect)
@@ -663,12 +685,17 @@ struct WorkspaceEditorView: View {
         }
         .background(Theme.ground)
         .animation(.easeInOut(duration: 0.2), value: model.fullScreen)
+        .animation(.easeInOut(duration: 0.2), value: showsFilmstrip)
         .inspector(isPresented: Binding(
             get: { showInspector && !model.fullScreen },
             set: { if !model.fullScreen { showInspector = $0 } }
         )) {
             EditorInspector(model: model)
                 .inspectorColumnWidth(min: 320, ideal: 340, max: 360)
+        }
+        // Crop and Retouch live in the inspector, so it opens for them.
+        .onChange(of: model.isCropping || model.isRetouching) { _, tool in
+            if tool { showInspector = true }
         }
         .toolbar { toolbar }
         .navigationTitle(model.filename)
@@ -689,7 +716,7 @@ struct WorkspaceEditorView: View {
         .sheet(isPresented: $model.showSavedImage) { SavedImageSheet(model: model).frame(minWidth: 420, minHeight: 460) }
         .sheet(isPresented: $model.showPaste) {
             if let clip = model.app.clipboard {
-                PasteSheet(clip: clip, count: 1) { groups, mode in model.paste(clip, groups: groups, mode: mode) }
+                PasteSheet(clip: clip, count: 1) { tools, mode in model.paste(clip, tools: tools, mode: mode) }
                     .frame(minWidth: 420, minHeight: 480)
             }
         }
@@ -700,22 +727,7 @@ struct WorkspaceEditorView: View {
             PhotoCanvas(model: model)
             if !model.fullScreen {
                 ProgressLine(active: model.isRedecoding || model.phase == .decoding || model.isOpening)
-                if model.isCropping {
-                    // CropTools scrolls its own controls and keeps Reset and Done in view.
-                    CropTools(model: model) { model.isCropping = false }
-                        .padding()
-                        .frame(maxWidth: 640)
-                        .frame(maxHeight: 340)
-                } else if model.isRetouching {
-                    // As tall as its controls (scrolling past 300 pt), and the photo gets
-                    // the rest: a fixed frame here left a gap under the photo.
-                    RetouchTools(model: model, maxControlsHeight: 300) { model.isRetouching = false }
-                        .padding()
-                        .frame(maxWidth: 640)
-                        .layoutPriority(1)
-                } else {
-                    viewBar
-                }
+                viewBar
             }
         }
     }
@@ -737,6 +749,16 @@ struct WorkspaceEditorView: View {
 
     private func viewBarContent(compact: Bool, iconViews: Bool, iconTools: Bool) -> some View {
         HStack(spacing: compact ? 10 : 14) {
+            if let filmstrip {
+                Toggle(isOn: $showsFilmstrip) {
+                    viewBarLabel("Filmstrip", systemImage: filmstrip == .vertical ? "sidebar.leading" : "rectangle.bottomthird.inset.filled", iconOnly: true)
+                }
+                .toggleStyle(.button)
+                .fixedSize()
+                .help(showsFilmstrip ? "Hide the filmstrip, for a bigger photo" : "Show the filmstrip")
+                .accessibilityLabel(showsFilmstrip ? "Hide filmstrip" : "Show filmstrip")
+                .accessibilityIdentifier("view.filmstrip")
+            }
             Picker("Zoom", selection: Binding(
                 get: {
                     switch model.zoom {
@@ -788,19 +810,29 @@ struct WorkspaceEditorView: View {
             .fixedSize()
             .help("The color around the photo, and the interface's")
             .accessibilityIdentifier("view.background")
-            Button { model.isCropping = true } label: {
+            // On while their tools are in the inspector; turning one off is Done.
+            Toggle(isOn: Binding(get: { model.isCropping }, set: { on in
+                if on { model.isRetouching = false }
+                model.isCropping = on
+            })) {
                 viewBarLabel("Crop", systemImage: "crop.rotate", iconOnly: iconTools)
             }
+            .toggleStyle(.button)
             .fixedSize()
             .disabled(model.phase != .ready)
             .help("Crop, straighten, rotate and fix perspective")
-            Button { model.isRetouching = true } label: {
+            .accessibilityIdentifier("view.crop")
+            Toggle(isOn: Binding(get: { model.isRetouching }, set: { on in
+                if on { model.isCropping = false }
+                model.isRetouching = on
+            })) {
                 viewBarLabel("Retouch", systemImage: "bandage", iconOnly: iconTools)
             }
-                .fixedSize()
-                .disabled(model.phase != .ready)
-                .help("Remove, heal or clone spots")
-                .accessibilityIdentifier("view.retouch")
+            .toggleStyle(.button)
+            .fixedSize()
+            .disabled(model.phase != .ready)
+            .help("Remove, heal or clone spots")
+            .accessibilityIdentifier("view.retouch")
             Spacer(minLength: compact ? 4 : 8)
             Button { showHistory.toggle() } label: {
                 viewBarLabel("History · \(max(model.history.count - 1, 0))", systemImage: "clock.arrow.circlepath", iconOnly: iconTools)
@@ -885,10 +917,22 @@ struct WorkspaceEditorView: View {
         }
         #endif
         ToolbarItemGroup(placement: .primaryAction) {
-            Button("Copy Edits", systemImage: "doc.on.doc") { model.copyEdits() }
-                .disabled(model.recipe.isIdentity)
-                .help(model.recipe.isIdentity ? "Copy edits: this photo has none yet" : "Copy this photo's edits, to paste on others (⇧⌘C)")
-                .accessibilityIdentifier("toolbar.copy")
+            #if os(macOS)
+            // The Mac explains in the tooltip and on a right-click; a press-and-hold
+            // menu in a Mac toolbar reads as a button with no action.
+            Button { model.copyEdits() } label: {
+                Label("Copy Edits", systemImage: "doc.on.doc")
+                    .opacity(model.copyState.isBlocked ? 0.5 : 1)
+            }
+            .help("\(model.copyExplanation) (⇧⌘C)")
+            .contextMenu { Text(model.copyExplanation) }
+            .accessibilityIdentifier("toolbar.copy")
+            #else
+            CopyEditsMenu(model: model) {
+                Label("Copy Edits", systemImage: "doc.on.doc")
+            }
+            .accessibilityIdentifier("toolbar.copy")
+            #endif
             Button("Paste Edits", systemImage: "doc.on.clipboard") { model.showPaste = true }
                 .disabled(model.app.clipboard == nil)
                 .help(model.app.clipboard == nil ? "Paste edits: copy a photo's edits first" : "Paste the copied edits onto this photo (⇧⌘V)")
@@ -915,12 +959,46 @@ struct WorkspaceEditorView: View {
     }
 }
 
-/// Tab picker, histogram and the active panel.
+/// Tab picker, histogram and the active panel; or the Crop or Retouch tools, which
+/// take it over while they're on (beside the photo, not under it, so it stays big).
 struct EditorInspector: View {
     @Bindable var model: EditorModel
     @Environment(\.interfaceTheme) private var interfaceTheme
 
     var body: some View {
+        if model.isCropping || model.isRetouching {
+            toolPanel
+        } else {
+            tabs
+        }
+    }
+
+    private var toolPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(model.isCropping ? "Crop" : "Retouch")
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .padding([.horizontal, .top])
+                .padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
+            Group {
+                if model.isCropping {
+                    // CropTools scrolls its own controls and keeps Reset and Done in view.
+                    CropTools(model: model) { model.isCropping = false }
+                } else {
+                    RetouchTools(model: model) { model.isRetouching = false }
+                }
+            }
+            .padding([.horizontal, .bottom])
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .background(Theme.panel)
+        // A container of its own, so its buttons keep their identifiers.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("inspector.tool")
+    }
+
+    private var tabs: some View {
         VStack(spacing: 0) {
             #if os(macOS)
             InspectorTabStrip(selection: $model.tab)
@@ -1013,15 +1091,41 @@ struct InspectorTabStrip: View {
 }
 #endif
 
+/// Copy edits. It's never disabled: a tap copies, or says why it can't yet, and
+/// pressing and holding (or the Mac's menu arrow) says what it copies.
+struct CopyEditsMenu<Label: View>: View {
+    let model: EditorModel
+    @ViewBuilder var label: () -> Label
+
+    var body: some View {
+        Menu {
+            Text(model.copyExplanation)
+            Button("Copy Edits", systemImage: "doc.on.doc") { model.copyEdits() }
+                .accessibilityIdentifier("copy.confirm")
+        } label: {
+            label()
+                .opacity(model.copyState.isBlocked ? 0.5 : 1)
+        } primaryAction: {
+            model.copyEdits()
+        }
+        .menuIndicator(.hidden)
+        .accessibilityHint("Press and hold to see what's copied")
+    }
+}
+
 /// Shown when a photo opened in safe mode because a previous launch quit unexpectedly
 /// while it was open. Lets the user restore or discard the edits without touching the
 /// stored edit unless they act.
 struct SafeOpenBanner: View {
-    let model: EditorModel
+    @Bindable var model: EditorModel
     @Environment(\.interfaceTheme) private var interfaceTheme
+    @State private var showsAllSteps = false
+
+    /// Recent steps shown before "Show all".
+    private static let recentCount = 5
 
     var body: some View {
-        if model.safeOpenRecovery != nil {
+        if let recovery = model.safeOpenRecovery {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -1031,6 +1135,11 @@ struct SafeOpenBanner: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if !recovery.steps.isEmpty {
+                    stepList(recovery.steps)
+                } else if recovery.tools.count > 1 {
+                    toolList(recovery.tools)
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) {
@@ -1054,9 +1163,102 @@ struct SafeOpenBanner: View {
     }
 
     private var restoreButton: some View {
-        Button("Restore edits") { model.restoreSafeOpenEdits() }
+        let left = model.recoveryExcludedSteps.count + model.recoveryExcludedTools.count
+        return Button(left == 0 ? "Restore edits" : "Restore the rest") { model.restoreSafeOpenEdits() }
             .buttonStyle(AccentButtonStyle())
             .accessibilityIdentifier("safeOpen.restore")
+    }
+
+    /// The draft's steps, newest first: whatever was done last is the likeliest cause,
+    /// so it's the one at the top to untick.
+    private func stepList(_ steps: [DraftHistory.Step]) -> some View {
+        let newestFirst = Array(steps.enumerated().reversed())
+        let shown = showsAllSteps ? newestFirst : Array(newestFirst.prefix(Self.recentCount))
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("If something you did last made it quit, untick it and restore the rest.")
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 4)
+            ForEach(shown, id: \.offset) { index, step in
+                checkRow(
+                    title: step.label,
+                    detail: step.tools.first.map { "\($0.group.displayName) · \(step.date.formatted(.relative(presentation: .named)))" }
+                        ?? step.date.formatted(.relative(presentation: .named)),
+                    included: !model.recoveryExcludedSteps.contains(index),
+                    id: "safeOpen.step.\(steps.count - 1 - index)"
+                ) {
+                    if model.recoveryExcludedSteps.contains(index) {
+                        model.recoveryExcludedSteps.remove(index)
+                    } else {
+                        model.recoveryExcludedSteps.insert(index)
+                    }
+                }
+            }
+            if steps.count > Self.recentCount {
+                Button(showsAllSteps ? "Show recent only" : "Show all \(steps.count) steps") { showsAllSteps.toggle() }
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                    .buttonStyle(.plain)
+                    .frame(minHeight: Theme.minTouch)
+                    .accessibilityIdentifier("safeOpen.showAll")
+            }
+        }
+    }
+
+    /// For an edit recovered without steps (a saved edit, or a draft from an older
+    /// version): the tools it uses, to leave one out.
+    private func toolList(_ tools: [EditTool]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("If one of these made it quit, untick it and restore the rest.")
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 4)
+            ForEach(tools) { tool in
+                checkRow(
+                    title: tool.displayName,
+                    detail: tool.group.tools.count > 1 ? tool.group.displayName : nil,
+                    included: !model.recoveryExcludedTools.contains(tool),
+                    id: "safeOpen.tool.\(tool.rawValue)"
+                ) {
+                    if model.recoveryExcludedTools.contains(tool) {
+                        model.recoveryExcludedTools.remove(tool)
+                    } else {
+                        model.recoveryExcludedTools.insert(tool)
+                    }
+                }
+            }
+        }
+    }
+
+    private func checkRow(title: String, detail: String?, included: Bool, id: String, toggle: @escaping () -> Void) -> some View {
+        Button(action: toggle) {
+            HStack(spacing: 10) {
+                Image(systemName: included ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(included ? Theme.accent : Theme.textSecondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.subheadline)
+                        .foregroundStyle(included ? Theme.textPrimary : Theme.textSecondary)
+                        .strikethrough(!included, color: Theme.textSecondary)
+                        .lineLimit(2)
+                    if let detail {
+                        Text(detail).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: Theme.minTouch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(included ? .isSelected : [])
+        .accessibilityHint(included ? "Restored. Tap to leave it out." : "Left out. Tap to restore it.")
+        .accessibilityIdentifier(id)
     }
 
     private var discardButton: some View {

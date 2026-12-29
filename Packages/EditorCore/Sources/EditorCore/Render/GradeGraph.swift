@@ -136,14 +136,20 @@ public enum GradeGraph {
         var image = beforeToneCurves(recipe, base, inputs)
         image = ToneCurves.apply(recipe, to: image)
         image = color(image, recipe)
-        image = hsl(image, recipe)
-        if let band = inputs.hslSelection, let index = HueBand.allCases.firstIndex(of: band) {
-            image = Kernels.compiled.hslSelection.apply(extent: image.extent, arguments: [image, Float(index)]) ?? image
-        }
+        let beforeHSL = image
+        // While a band is shown, without the mixer: the band's colors as it finds them,
+        // so one it has desaturated still shows in color.
+        if inputs.hslSelection == nil { image = hsl(image, recipe) }
         image = colorGrade(image, recipe)
         let masks = recipe.masks
         if !masks.isEmpty { image = MaskRenderer.apply(masks, to: image, inputs: inputs) }
-        return lut(image, recipe, inputs.luts)
+        image = lut(image, recipe, inputs.luts)
+        // Showing an HSL band: its weights from the colors the mixer started from,
+        // over the finished colors (a film LUT would tint the gray if it came first).
+        if let band = inputs.hslSelection, let index = HueBand.allCases.firstIndex(of: band) {
+            image = Kernels.compiled.hslSelection.apply(extent: image.extent, arguments: [beforeHSL, image, Float(index)]) ?? image
+        }
+        return image
     }
 
     /// What bloom's and halation's wide blurs start from when the photo is too big to
