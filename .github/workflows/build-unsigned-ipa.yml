@@ -1,0 +1,69 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: List installed Xcodes
+        run: ls -d /Applications/Xcode*.app 2>/dev/null || true
+
+      - name: Select newest Xcode
+        run: |
+          XCODE_APP="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          echo "Using $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Archive without signing
+        run: |
+          xcodebuild \
+            -project LightEditor.xcodeproj \
+            -scheme LightEditor \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/LightEditor.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            ONLY_ACTIVE_ARCH=NO
+
+      - name: Pack Payload into IPA
+        run: |
+          APP="$RUNNER_TEMP/LightEditor.xcarchive/Products/Applications/LightEditor.app"
+          if [ ! -d "$APP" ]; then
+            echo "App bundle not found, dumping archive contents:" >&2
+            find "$RUNNER_TEMP/LightEditor.xcarchive" -maxdepth 4 >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry LightEditor-unsigned.ipa Payload
+          ls -lh LightEditor-unsigned.ipa
+          shasum -a 256 LightEditor-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LightEditor-unsigned-ipa
+          path: ${{ runner.temp }}/LightEditor-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
