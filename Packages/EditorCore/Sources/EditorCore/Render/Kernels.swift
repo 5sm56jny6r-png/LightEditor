@@ -311,8 +311,9 @@ public enum Kernels {
     // settings = (amount, roughness, color), each 0...1. Roughness mixes in the coarse
     // field, so the grain clumps; color mixes in each layer's own grain, most in the
     // shadows. At 0 and 0 this is the monochrome grain of every version before 1.0.19.
+    // spread scales each field, for grain finer than a pixel (see GradeGraph.grainSpread).
     static let grainSource = #"""
-    extern "C" [[stitchable]] float4 grainKernel(coreimage::sample_t s, coreimage::sample_t fine, coreimage::sample_t coarse, float3 settings) {
+    extern "C" [[stitchable]] float4 grainKernel(coreimage::sample_t s, coreimage::sample_t fine, coreimage::sample_t coarse, float3 settings, float2 spread) {
         // Clear stays clear: Core Image can run this outside the photo (see PreviewRenderer.frame).
         if (s.a <= 0.0) { return s; }
         float amount = settings.x, rough = settings.y, color = settings.z;
@@ -324,10 +325,12 @@ public enum Kernels {
         float t = color * (1.0 - 0.6 * v);
         float3 n = mix(float3(fine.g), float3(fine.r, fine.a, fine.b), t) - 0.5;
         if (t > 0.0) { n /= length(float2(1.0 - t, t)); }
+        n *= spread.x;
         if (rough > 0.0) {
             // Clumps: some grain twice and a half the size.
             float3 c = mix(float3(coarse.g), float3(coarse.r, coarse.a, coarse.b), t) - 0.5;
             if (t > 0.0) { c /= length(float2(1.0 - t, t)); }
+            c *= spread.y;
             float k = 0.45 * rough;
             n = (n + k * c) / sqrt(1.0 + k * k);
             // Crisp grains: a steeper, clipped field has sharp-edged specks instead of soft

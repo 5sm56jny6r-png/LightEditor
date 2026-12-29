@@ -12,6 +12,13 @@ import Testing
         return GradeGraph.apply(recipe, to: base, inputs: GradeInputs(defaults: .generic))
     }
 
+    /// A gray strip wide enough that the grain cells are a few pixels across, as in an
+    /// export: in anything much smaller they average out, as they would in the photo.
+    func strip(_ width: CGFloat = 4096, value: Double = 0.18) -> CIImage {
+        CIImage(color: CIColor(red: value, green: value, blue: value, alpha: 1, colorSpace: linearSRGB)!)
+            .cropped(to: CGRect(x: 0, y: 0, width: width, height: width / 16))
+    }
+
     /// Mean and spread of each channel, and the spread of each pixel's difference from
     /// its own gray: how much of the grain is color.
     func statistics(_ image: CIImage) -> (mean: SIMD3<Float>, spread: SIMD3<Float>, color: Float) {
@@ -36,8 +43,38 @@ import Testing
         #expect(plain == zeros)
     }
 
+    /// Grain is sized to the frame, so a small preview should show what the export does
+    /// when it's seen at that size: each preview pixel the average of the export's pixels
+    /// it covers. Cells finer than a pixel used to keep their full strength there, so the
+    /// preview's grain was up to twice as strong as the export's.
+    @Test func previewGrainLooksLikeTheExportSeenAtItsSize() {
+        func spread(_ values: [Float]) -> Float {
+            let mean = values.reduce(0, +) / Float(values.count)
+            return (values.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Float(values.count)).squareRoot()
+        }
+        for size in [0.0, 25, 100] {
+            let values: [ParamKey: Double] = [.grainAmount: 60, .grainSize: size]
+            // At 4096 pixels the grain cells are 1.2 to 6 pixels across: drawn as they are.
+            let export = pixels(render(strip(), values)).map(\.y)
+            for shrink in [4, 8, 16] {
+                let width = 4096 / shrink, height = 256 / shrink
+                var seen = [Float](repeating: 0, count: width * height)
+                for y in 0..<height {
+                    for x in 0..<width {
+                        var sum: Float = 0
+                        for dy in 0..<shrink { for dx in 0..<shrink { sum += export[(y * shrink + dy) * 4096 + x * shrink + dx] } }
+                        seen[y * width + x] = sum / Float(shrink * shrink)
+                    }
+                }
+                let expected = spread(seen)
+                let preview = statistics(render(strip(CGFloat(width)), values)).spread.y
+                #expect(abs(preview / expected - 1) < 0.15, "size \(size) at \(width) px: \(preview) against the export's \(expected)")
+            }
+        }
+    }
+
     @Test func grainIsGrayUntilColorIsSet() {
-        let base = solid(0.18, 0.18, 0.18, size: 128)
+        let base = strip()
         let gray = statistics(render(base, [.grainAmount: 60]))
         let colored = statistics(render(base, [.grainAmount: 60, .grainColor: 60]))
         #expect(gray.color < 1e-4, "monochrome grain: \(gray.color)")
@@ -50,7 +87,7 @@ import Testing
     /// Color grain shows most in the shadows, as in a scan of a negative.
     @Test func colorGrainIsStrongestInTheShadows() {
         func share(_ value: Double) -> Float {
-            let image = render(solid(value, value, value, size: 128), [.grainAmount: 60, .grainColor: 80])
+            let image = render(strip(value: value), [.grainAmount: 60, .grainColor: 80])
             let stats = statistics(image)
             return stats.color / max(stats.spread.y, 1e-6)
         }
@@ -58,7 +95,7 @@ import Testing
     }
 
     @Test func roughGrainKeepsItsStrengthAndBrightness() {
-        let base = solid(0.18, 0.18, 0.18, size: 160)
+        let base = strip()
         let smooth = statistics(render(base, [.grainAmount: 50]))
         for roughness in [50.0, 100] {
             let rough = statistics(render(base, [.grainAmount: 50, .grainRoughness: roughness]))

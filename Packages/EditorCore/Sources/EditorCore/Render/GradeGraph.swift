@@ -505,23 +505,41 @@ public enum GradeGraph {
         let extent = image.extent
         let longEdge = max(extent.width, extent.height)
         let size = (recipe.scalar(.grainSize) ?? 25) / 100
-        let scale = max(longEdge * (0.0003 + 0.0012 * size), 0.5)
+        let scale = longEdge * (0.0003 + 0.0012 * size)
         let roughness = (recipe.scalar(.grainRoughness) ?? 0) / 100
         let color = (recipe.scalar(.grainColor) ?? 0) / 100
         guard let random = CIFilter(name: "CIRandomGenerator")?.outputImage else { return image }
-        func noise(_ scale: CGFloat, offset: CGFloat) -> CIImage {
-            random
+        // Grain cells are `scale` pixels across, and a small preview's are finer than a
+        // pixel. Seen at that size, an export's grain averages out: each pixel covers many
+        // cells, so the grain is weaker and no coarser than a pixel. Drawing such cells
+        // as they are kept every pixel at full strength instead, so a 512-pixel preview
+        // showed grain twice as strong as the export seen at that size. So they're drawn
+        // a pixel across, at `spread` of the strength (see `grainSpread`).
+        func noise(_ scale: CGFloat, offset: CGFloat) -> (field: CIImage, spread: CGFloat) {
+            let cell = max(scale, 1)
+            let field = random
                 .transformed(by: CGAffineTransform(translationX: offset, y: offset))
-                .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-                .applyingGaussianBlur(sigma: scale * 0.4)
+                .transformed(by: CGAffineTransform(scaleX: cell, y: cell))
+                .applyingGaussianBlur(sigma: cell * 0.4)
                 .transformed(by: CGAffineTransform(translationX: extent.minX, y: extent.minY))
                 .cropped(to: extent)
+            return (field, scale < 1 ? grainSpread(cell: scale) : 1)
         }
         // The same field as before Roughness and Color existed, so old edits look the same.
         let fine = noise(scale, offset: 0)
         let coarse = roughness > 0 ? noise(scale * 2.5, offset: 4099) : fine
         let settings = CIVector(x: amount / 100, y: roughness, z: color)
-        return Kernels.compiled.grain.apply(extent: extent, arguments: [image, fine, coarse, settings]) ?? image
+        let spread = CIVector(x: fine.spread, y: coarse.spread)
+        return Kernels.compiled.grain.apply(extent: extent, arguments: [image, fine.field, coarse.field, settings, spread]) ?? image
+    }
+
+    /// How strong to draw grain `cell` pixels across (under 1) as a field of 1-pixel cells,
+    /// so it's as strong as an export's grain seen at this size. Averaged over a pixel,
+    /// grain keeps c/√(c² + 0.29) of its strength (measured, from 0.08 to 12 pixels, to
+    /// within 3%); a field of 1-pixel cells is 1.29 times as strong as bigger ones,
+    /// which blend into their neighbors.
+    static func grainSpread(cell: CGFloat) -> CGFloat {
+        cell / (cell * cell + 0.29).squareRoot() / 1.29
     }
 
     /// Film's softer detail and gently bleeding colors (see `Kernels.softnessSource`).
