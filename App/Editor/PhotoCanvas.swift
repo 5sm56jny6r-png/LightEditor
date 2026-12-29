@@ -185,6 +185,11 @@ struct PhotoCanvas: View {
             .animation(.easeOut(duration: 0.15), value: zoomLabel)
         }
         .clipped()
+        // Crop's corner handles sit on the photo's corners, so at Fit they'd be half off
+        // the screen (and under the iPhone's edge swipe); the inset keeps their whole
+        // touch target on the canvas.
+        .padding(model.isCropping ? Theme.minTouch / 2 : 0)
+        .background(background.color)
     }
 
     @ViewBuilder
@@ -253,15 +258,27 @@ struct PhotoCanvas: View {
         return frame.minX + position.x * frame.width > size.width - 140 && frame.minY + position.y * frame.height < 95
     }
 
+    /// The Mac shows the histogram in the inspector and the camera and decoder in the
+    /// toolbar, so the photo keeps them only in full screen, where neither is shown.
+    private var showsInfoOverlays: Bool {
+        #if os(macOS)
+        model.fullScreen
+        #else
+        true
+        #endif
+    }
+
     private func overlays(in size: CGSize) -> some View {
         ZStack {
-            HistogramView(histogram: model.histogram)
-                .frame(width: 96, height: 48)
-                .padding(6)
-                .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
-                .opacity(tonePickerCoversHistogram(in: size) ? 0 : 1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(10)
+            if showsInfoOverlays {
+                HistogramView(histogram: model.histogram)
+                    .frame(width: 96, height: 48)
+                    .padding(6)
+                    .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+                    .opacity(tonePickerCoversHistogram(in: size) ? 0 : 1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(10)
+            }
 
             if model.app.remote.reconnecting, let host = model.app.remote.connectedHost {
                 Label("Reconnecting to \(host) · edits are kept", systemImage: "arrow.triangle.2.circlepath")
@@ -283,7 +300,7 @@ struct PhotoCanvas: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(10)
                     .padding(.trailing, Theme.minTouch + 8)
-            } else if !model.badge.isEmpty {
+            } else if !model.badge.isEmpty && showsInfoOverlays {
                 Text(model.badge)
                     .font(.caption2.weight(.medium))
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)

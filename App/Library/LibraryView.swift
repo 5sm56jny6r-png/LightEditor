@@ -137,7 +137,10 @@ struct LibraryView: View {
         .navigationTitle(selecting ? (selection.isEmpty ? "Select Photos" : "\(selection.count) Selected") : app.album.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        // The album's name is the album switcher, with a chevron (the Mac has its sidebar).
+        .toolbarTitleMenu { albumMenuContent }
         #endif
+        .onChange(of: app.album) { if selecting { endSelection() } }
         .toolbar { toolbar }
         .sheet(isPresented: $showingDevices) { DevicesSheet(remote: app.remote) }
         .sheet(isPresented: $showingSettings) { SettingsSheet() }
@@ -270,7 +273,6 @@ struct LibraryView: View {
             }
         } else {
             #if os(iOS)
-            ToolbarItem(placement: .topBarLeading) { albumMenu }
             ToolbarItem(placement: .topBarLeading) {
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
                     .accessibilityIdentifier("library.settings")
@@ -298,22 +300,18 @@ struct LibraryView: View {
         }
     }
 
-    private var albumMenu: some View {
-        Menu {
-            Picker("Album", selection: $app.album) {
-                ForEach(app.albums) { album in
-                    Label(album.title, systemImage: album.systemImage).tag(album)
-                }
+    @ViewBuilder
+    private var albumMenuContent: some View {
+        Picker("Album", selection: $app.album) {
+            ForEach(app.albums) { album in
+                Label(album.title, systemImage: album.systemImage).tag(album)
             }
-            if app.remoteLibrary == nil {
-                Section("Libraries") {
-                    LibraryChoices(app: app) { addingFolder = true }
-                }
-            }
-        } label: {
-            Label("Albums", systemImage: "rectangle.stack")
         }
-        .accessibilityIdentifier("library.albums")
+        if app.remoteLibrary == nil {
+            Section("Libraries") {
+                LibraryChoices(app: app) { addingFolder = true }
+            }
+        }
     }
 
     private var selectionBar: some View {

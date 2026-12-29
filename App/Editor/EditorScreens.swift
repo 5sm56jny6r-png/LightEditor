@@ -130,12 +130,11 @@ struct CompactEditorView: View {
                     .frame(maxWidth: roomy ? 680 : .infinity)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else if model.isRetouching {
-                ScrollView {
-                    RetouchTools(model: model) { model.isRetouching = false }
-                        .padding(horizontalPadding)
-                        .frame(maxWidth: roomy ? 680 : .infinity)
-                        .frame(maxWidth: .infinity)
-                }
+                // RetouchTools scrolls its own controls and keeps Done in view.
+                RetouchTools(model: model) { model.isRetouching = false }
+                    .padding(horizontalPadding)
+                    .frame(maxWidth: roomy ? 680 : .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 tabPicker
                 PanelScroller(model: model) {
@@ -562,8 +561,6 @@ struct EditorMoreMenu: View {
                 .pickerStyle(.menu)
             CanvasBackgroundPicker()
                 .pickerStyle(.menu)
-            Button("Redo", systemImage: "arrow.uturn.forward") { model.redo() }
-                .disabled(!model.canRedo)
             Button("Take snapshot", systemImage: "camera.on.rectangle") { model.takeSnapshot() }
             if !model.snapshots.isEmpty {
                 Menu("Snapshots") {
@@ -581,7 +578,7 @@ struct EditorMoreMenu: View {
                 .disabled(!model.canReturnToOpened)
             Button("Reset all edits", systemImage: "arrow.counterclockwise", role: .destructive) { model.resetAll() }
                 .disabled(model.recipe.isIdentity)
-            Button("Revert to original", systemImage: "clock.arrow.circlepath", role: .destructive) { model.revertToOriginal() }
+            Button("Revert to original", systemImage: "arrow.uturn.backward.circle", role: .destructive) { model.revertToOriginal() }
                 .disabled(!model.asset.hasAdjustments && model.foreignEdit == nil)
         } label: {
             #if os(iOS)
@@ -680,6 +677,9 @@ struct WorkspaceEditorView: View {
         .toolbar(model.fullScreen ? .hidden : .visible, for: .navigationBar)
         .statusBarHidden(model.fullScreen)
         #else
+        // The window keeps the filename as its title (Window menu, Mission Control), but
+        // the toolbar shows it once, in the center with the camera and decoder.
+        .toolbar(removing: .title)
         .onExitCommand { if model.fullScreen { model.fullScreen = false } }
         #endif
         .overlay(alignment: .bottom) { ToastView(message: model.app.toast).padding(.bottom, 60) }
@@ -706,9 +706,12 @@ struct WorkspaceEditorView: View {
                         .frame(maxWidth: 640)
                         .frame(maxHeight: 340)
                 } else if model.isRetouching {
-                    RetouchTools(model: model) { model.isRetouching = false }
+                    // As tall as its controls (scrolling past 300 pt), and the photo gets
+                    // the rest: a fixed frame here left a gap under the photo.
+                    RetouchTools(model: model, maxControlsHeight: 300) { model.isRetouching = false }
                         .padding()
                         .frame(maxWidth: 640)
+                        .layoutPriority(1)
                 } else {
                     viewBar
                 }
@@ -719,16 +722,19 @@ struct WorkspaceEditorView: View {
     private var viewBar: some View {
         // Every control stays on screen: where the labels don't fit (iPhone Duo's inner
         // screen sideways, narrow Split View), the buttons drop to icons instead of scrolling.
+        // The view toggles lose their labels first; Crop, Retouch and History keep theirs
+        // as long as they can, since their icons alone don't say much.
         ViewThatFits(in: .horizontal) {
-            viewBarContent(compact: false)
-            viewBarContent(compact: true)
+            viewBarContent(compact: false, iconViews: false, iconTools: false)
+            viewBarContent(compact: true, iconViews: true, iconTools: false)
+            viewBarContent(compact: true, iconViews: true, iconTools: true)
         }
         .font(.subheadline)
         .frame(height: 48)
         .background(Theme.panel)
     }
 
-    private func viewBarContent(compact: Bool) -> some View {
+    private func viewBarContent(compact: Bool, iconViews: Bool, iconTools: Bool) -> some View {
         HStack(spacing: compact ? 10 : 14) {
             Picker("Zoom", selection: Binding(
                 get: {
@@ -753,17 +759,15 @@ struct WorkspaceEditorView: View {
                 .frame(minWidth: 40, alignment: .leading)
                 .fixedSize()
                 .accessibilityIdentifier("view.zoomPercent")
-            Toggle(isOn: $model.showClipping) { Label("Clipping", systemImage: "exclamationmark.triangle") }
+            Toggle(isOn: $model.showClipping) { viewBarLabel("Clipping", systemImage: "exclamationmark.triangle", iconOnly: iconViews) }
                 .toggleStyle(.button)
                 .fixedSize()
-                .frame(minWidth: compact ? Theme.minTouch : nil)
-                .help("Show clipping")
+                .help("Show clipped highlights in red and shadows in blue (J)")
                 .accessibilityIdentifier("view.clipping")
-            Toggle(isOn: $model.splitView) { Label("Split", systemImage: "rectangle.split.2x1") }
+            Toggle(isOn: $model.splitView) { viewBarLabel("Split", systemImage: "rectangle.split.2x1", iconOnly: iconViews) }
                 .toggleStyle(.button)
                 .fixedSize()
-                .frame(minWidth: compact ? Theme.minTouch : nil)
-                .help("Split before/after")
+                .help("Before and after side by side, with a divider to drag")
                 .accessibilityIdentifier("view.split")
             Menu {
                 Section("Canvas background") {
@@ -777,37 +781,47 @@ struct WorkspaceEditorView: View {
                         .labelsHidden()
                 }
             } label: {
-                // The frame inside the label is what makes the menu's hit area 44 pt.
-                Label("Background", systemImage: "circle.lefthalf.filled")
-                    .frame(minWidth: Theme.minTouch, minHeight: Theme.minTouch)
-                    .contentShape(Rectangle())
+                viewBarLabel("Background", systemImage: "circle.lefthalf.filled", iconOnly: iconViews)
             }
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Background around the photo")
+            .help("The color around the photo, and the interface's")
             .accessibilityIdentifier("view.background")
-            Button("Crop", systemImage: "crop.rotate") {
-                model.isCropping = true
+            Button { model.isCropping = true } label: {
+                viewBarLabel("Crop", systemImage: "crop.rotate", iconOnly: iconTools)
             }
             .fixedSize()
-            .frame(minWidth: compact ? Theme.minTouch : nil)
             .disabled(model.phase != .ready)
-            Button("Retouch", systemImage: "bandage") { model.isRetouching = true }
+            .help("Crop, straighten, rotate and fix perspective")
+            Button { model.isRetouching = true } label: {
+                viewBarLabel("Retouch", systemImage: "bandage", iconOnly: iconTools)
+            }
                 .fixedSize()
-                .frame(minWidth: compact ? Theme.minTouch : nil)
                 .disabled(model.phase != .ready)
+                .help("Remove, heal or clone spots")
                 .accessibilityIdentifier("view.retouch")
             Spacer(minLength: compact ? 4 : 8)
-            Button("History · \(max(model.history.count - 1, 0))", systemImage: "clock.arrow.circlepath") { showHistory.toggle() }
+            Button { showHistory.toggle() } label: {
+                viewBarLabel("History · \(max(model.history.count - 1, 0))", systemImage: "clock.arrow.circlepath", iconOnly: iconTools)
+            }
                 .fixedSize()
-                .frame(minWidth: compact ? Theme.minTouch : nil)
+                .help("Every change since the photo opened; click one to go back to it")
                 .popover(isPresented: $showHistory) {
                     HistoryList(model: model).frame(width: 280, height: 380)
                 }
                 .accessibilityIdentifier("view.history")
         }
-        .iconOnlyLabels(compact)
         .padding(.horizontal)
+    }
+
+    /// A view bar control's label: its title where there's room, and a full touch
+    /// target either way. The frame has to be inside the label: one outside a button
+    /// doesn't grow what it takes touches on.
+    private func viewBarLabel(_ title: String, systemImage: String, iconOnly: Bool) -> some View {
+        Label(title, systemImage: systemImage)
+            .iconOnlyLabels(iconOnly)
+            .frame(minWidth: Theme.minTouch, minHeight: Theme.minTouch)
+            .contentShape(Rectangle())
     }
 
     @ToolbarContentBuilder
@@ -825,9 +839,11 @@ struct WorkspaceEditorView: View {
         ToolbarItemGroup(placement: .navigation) {
             Button("Undo", systemImage: "arrow.uturn.backward") { model.undo() }
                 .disabled(!model.canUndo)
+                .help(model.undoLabel.map { "Undo \($0) (⌘Z)" } ?? "Undo (⌘Z)")
                 .accessibilityIdentifier("toolbar.undo")
             Button("Redo", systemImage: "arrow.uturn.forward") { model.redo() }
                 .disabled(!model.canRedo)
+                .help(model.redoLabel.map { "Redo \($0) (⇧⌘Z)" } ?? "Redo (⇧⌘Z)")
                 .accessibilityIdentifier("toolbar.redo")
         }
         #endif
@@ -841,7 +857,9 @@ struct WorkspaceEditorView: View {
                 }
                 .accessibilityIdentifier("editor.title")
                 PreviewStatusIndicator(model: model, showsLabel: true)
-                JobTrayPill(jobs: model.app.jobs, alwaysVisible: true)
+                // Shows while jobs run, or finished ones are left to look at; an idle
+                // "No jobs running" only took room.
+                JobTrayPill(jobs: model.app.jobs)
             }
             .environment(\.interfaceTheme, interfaceTheme)
             // macOS 27 draws a glass capsule behind toolbar items and clips to it; without
@@ -849,13 +867,16 @@ struct WorkspaceEditorView: View {
             .padding(.horizontal, 10)
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button("Copy", systemImage: "doc.on.doc") { model.copyEdits() }
+            Button("Copy Edits", systemImage: "doc.on.doc") { model.copyEdits() }
                 .disabled(model.recipe.isIdentity)
+                .help(model.recipe.isIdentity ? "Copy edits: this photo has none yet" : "Copy this photo's edits, to paste on others (⇧⌘C)")
                 .accessibilityIdentifier("toolbar.copy")
-            Button("Paste", systemImage: "doc.on.clipboard") { model.showPaste = true }
+            Button("Paste Edits", systemImage: "doc.on.clipboard") { model.showPaste = true }
                 .disabled(model.app.clipboard == nil)
+                .help(model.app.clipboard == nil ? "Paste edits: copy a photo's edits first" : "Paste the copied edits onto this photo (⇧⌘V)")
                 .accessibilityIdentifier("toolbar.paste")
-            Toggle(isOn: $model.compare) { Label("Compare", systemImage: "square.split.2x1") }
+            Toggle(isOn: $model.compare) { Label("Before / After", systemImage: "square.split.2x1") }
+                .help("Show the photo before editing (\\)")
                 .accessibilityIdentifier("toolbar.compare")
             EditorMoreMenu(model: model, pasting: $model.showPaste, inToolbar: true)
                 .environment(\.interfaceTheme, interfaceTheme)
@@ -866,8 +887,12 @@ struct WorkspaceEditorView: View {
                 .tint(interfaceTheme.accentColor)
                 .foregroundStyle(interfaceTheme.onAccentColor)
                 .disabled(model.phase != .ready)
+                // The one action that finishes a photo says what it does, not only an icon.
+                .labelStyle(.titleAndIcon)
+                .help("Save or share a copy (⌘E)")
                 .accessibilityIdentifier("toolbar.export")
-            Button("Inspector", systemImage: "sidebar.trailing") { showInspector.toggle() }
+            Button(showInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing") { showInspector.toggle() }
+                .help(showInspector ? "Hide the editing panel" : "Show the editing panel")
         }
     }
 }

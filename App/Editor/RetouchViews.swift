@@ -4,6 +4,8 @@ import SwiftUI
 /// Tools shown while retouching: Remove, Heal or Clone, brush size and the selected spot.
 struct RetouchTools: View {
     @Bindable var model: EditorModel
+    /// How tall the controls may get before they scroll; nil fills the space given.
+    var maxControlsHeight: CGFloat?
     var onDone: () -> Void
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -12,7 +14,25 @@ struct RetouchTools: View {
     /// The engine choice waiting for the diffusion license to be accepted.
     @State private var pendingDiffusion: (() -> Void)?
 
+    /// The controls scroll when the panel is too short for them (the iPhone, especially
+    /// with a spot selected); Show spots, Clear all and Done stay pinned below, always in
+    /// reach, as in Crop.
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .vertical) {
+                controls
+                ScrollView { controls }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxHeight: maxControlsHeight ?? .infinity)
+            }
+            footer
+        }
+        .sheet(isPresented: Binding(get: { pendingDiffusion != nil }, set: { if !$0 { pendingDiffusion = nil } })) {
+            DiffusionTermsSheet { pendingDiffusion?() }
+        }
+    }
+
+    private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
             Picker("Tool", selection: $model.retouchKind) {
                 ForEach(RetouchSpot.Kind.allCases) { kind in
@@ -85,7 +105,12 @@ struct RetouchTools: View {
                 }
                 .font(.subheadline)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
+    private var footer: some View {
+        Group {
             let showSpots = Toggle("Show spots", isOn: $model.showSpots)
                 .themedToggleButton()
                 .font(.subheadline)
@@ -110,9 +135,6 @@ struct RetouchTools: View {
                     HStack { clearAll; Spacer(minLength: 8); done }
                 }
             }
-        }
-        .sheet(isPresented: Binding(get: { pendingDiffusion != nil }, set: { if !$0 { pendingDiffusion = nil } })) {
-            DiffusionTermsSheet { pendingDiffusion?() }
         }
     }
 
@@ -163,6 +185,9 @@ struct RetouchTools: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .foregroundStyle(Theme.accent)
+        #else
+        .menuIndicator(.hidden)  // The label draws its own chevrons.
+        .fixedSize()
         #endif
         .accessibilityIdentifier("retouch.engine")
 

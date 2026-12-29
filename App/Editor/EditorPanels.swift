@@ -26,14 +26,13 @@ struct LightPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             let autoButton = Button("Auto") { model.autoTone() }
-                .font(.caption.weight(.semibold))
-                .themedBorderedButton()
-                .controlSize(.small)
+                .buttonStyle(PillButtonStyle())
                 .fixedSize()
+                .help("Sets exposure, contrast, highlights, shadows, whites and blacks for this photo")
                 .disabled(model.phase != .ready)
                 .accessibilityIdentifier("light.auto")
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .lastTextBaseline) {
+                HStack(alignment: .center) {
                     PanelHeader(title: "Light", model: model, group: .light)
                     autoButton
                 }

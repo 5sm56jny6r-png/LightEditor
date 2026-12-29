@@ -327,6 +327,10 @@ final class EditorModel: Identifiable {
     var isDirty: Bool { recipe.params != savedParams }
     var canUndo: Bool { historyIndex > 0 }
     var canRedo: Bool { historyIndex < history.count - 1 }
+    /// The step Undo would take back, e.g. "Exposure +0.50", for the menu and tooltips.
+    var undoLabel: String? { canUndo ? history[historyIndex].label : nil }
+    /// The step Redo would bring back.
+    var redoLabel: String? { canRedo ? history[historyIndex + 1].label : nil }
     var badge: String { info?.badge ?? "" }
     /// The last committed recipe (does not change mid-drag while a slider is live).
     var committedRecipe: Recipe { history.indices.contains(historyIndex) ? history[historyIndex].recipe : recipe }
@@ -395,7 +399,7 @@ final class EditorModel: Identifiable {
                 if hasStoredEdits || hasDraftEdits {
                     safeOpenRecovery = SafeOpenRecovery(stored: storedRecipe, draft: draftRecipe)
                     savedParams = [:]
-                    history = [Step(label: "Open", recipe: baseRecipe)]
+                    history = [Step(label: "Opened", recipe: baseRecipe)]
                     historyIndex = 0
                     recipe = baseRecipe
                     phase = .decoding
@@ -416,7 +420,7 @@ final class EditorModel: Identifiable {
             if !start.isIdentity {
                 CrashGuard.shared.beginEditing(assetID: asset.id)
             }
-            history = [Step(label: "Open", recipe: start)]
+            history = [Step(label: "Opened", recipe: start)]
             historyIndex = 0
             recipe = start
             phase = .decoding
@@ -446,7 +450,7 @@ final class EditorModel: Identifiable {
         }
         savedParams = recovery.stored?.params ?? [:]
         clearPresetPreview()
-        history = [Step(label: "Open", recipe: restored)]
+        history = [Step(label: "Opened", recipe: restored)]
         historyIndex = 0
         recipe = restored
         computeMissingAIMasks()
