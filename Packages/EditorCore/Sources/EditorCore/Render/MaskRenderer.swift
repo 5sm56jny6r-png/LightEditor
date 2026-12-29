@@ -17,11 +17,16 @@ public protocol AIMaskProvider: Sendable {
 /// independent: gradients and strokes are normalized, and AI masks are scaled to
 /// whatever extent is being rendered.
 public enum MaskRenderer {
-    /// Applies every enabled layer, in order.
-    public static func apply(_ layers: [MaskLayer], to image: CIImage, inputs: GradeInputs) -> CIImage {
+    /// Applies every enabled layer, in order, or only those before `stop`. Also returns
+    /// the mask of the layer `inputs.maskOverlay` names, which the grade graph tints
+    /// red once the photo is finished, so the film LUT, glow and vignette don't
+    /// recolor or dim it.
+    public static func apply(_ layers: [MaskLayer], to image: CIImage, inputs: GradeInputs,
+                             before stop: UUID? = nil) -> (image: CIImage, overlay: CIImage?) {
         var output = image
         var overlay: CIImage?
         for layer in layers where layer.isEnabled {
+            if layer.id == stop { break }
             guard let mask = maskImage(layer, extent: image.extent, current: output, ai: inputs.aiMasks) else { continue }
             if layer.id == inputs.maskOverlay { overlay = mask }
             let hasAdjustments = layer.adjustments.values.contains { $0 != 0 }
@@ -33,10 +38,7 @@ public enum MaskRenderer {
                 kCIInputMaskImageKey: weighted,
             ]).cropped(to: image.extent)
         }
-        if let overlay {
-            output = Kernels.compiled.maskOverlay.apply(extent: output.extent, arguments: [output, overlay]) ?? output
-        }
-        return output
+        return (output, overlay)
     }
 
     /// The combined mask of a layer, or nil when it has no components.

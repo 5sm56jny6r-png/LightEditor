@@ -116,7 +116,7 @@ public struct GradeInputs: Sendable {
 /// same recipe match.
 public enum GradeGraph {
     public static func apply(_ recipe: Recipe, to base: CIImage, inputs: GradeInputs) -> CIImage {
-        var image = graded(recipe, base, inputs)
+        var (image, overlay) = graded(recipe, base, inputs)
         image = softness(image, recipe)
         // Not while an HSL band is shown, which turns the rest of the photo gray.
         if inputs.hslSelection == nil, Glow.isActive(recipe) {
@@ -125,6 +125,12 @@ public enum GradeGraph {
         if inputs.applyGeometry { image = geometry(image, recipe) }
         image = vignette(image, recipe)
         image = grain(image, recipe)
+        // The mask being edited, tinted over the finished photo so it shows exactly
+        // the weights the layer blends with.
+        if var overlay {
+            if inputs.applyGeometry { overlay = geometry(overlay, recipe) }
+            image = Kernels.compiled.maskOverlay.apply(extent: image.extent, arguments: [image, overlay]) ?? image
+        }
         if inputs.showClipping { image = Kernels.compiled.clipping.apply(extent: image.extent, arguments: [image]) ?? image }
         // Last, on the cropped photo: a white border isn't clipping.
         if inputs.applyGeometry && inputs.applyFinishing { image = FinishingRenderer.apply(recipe, to: image, files: inputs.luts) }
@@ -132,24 +138,19 @@ public enum GradeGraph {
     }
 
     /// The color stages, through the film LUT: everything before the glow and geometry.
-    private static func graded(_ recipe: Recipe, _ base: CIImage, _ inputs: GradeInputs) -> CIImage {
-        var image = beforeToneCurves(recipe, base, inputs)
-        image = ToneCurves.apply(recipe, to: image)
-        image = color(image, recipe)
-        let beforeHSL = image
-        // While a band is shown, without the mixer: the band's colors as it finds them,
-        // so one it has desaturated still shows in color.
-        if inputs.hslSelection == nil { image = hsl(image, recipe) }
-        image = colorGrade(image, recipe)
+    /// Also the mask overlay, if one is shown, on the original frame.
+    private static func graded(_ recipe: Recipe, _ base: CIImage, _ inputs: GradeInputs) -> (image: CIImage, overlay: CIImage?) {
+        let (graded, beforeHSL) = beforeMasks(recipe, base, inputs)
+        var image = graded, overlay: CIImage?
         let masks = recipe.masks
-        if !masks.isEmpty { image = MaskRenderer.apply(masks, to: image, inputs: inputs) }
+        if !masks.isEmpty { (image, overlay) = MaskRenderer.apply(masks, to: image, inputs: inputs) }
         image = lut(image, recipe, inputs.luts)
         // Showing an HSL band: its weights from the colors the mixer started from,
         // over the finished colors (a film LUT would tint the gray if it came first).
         if let band = inputs.hslSelection, let index = HueBand.allCases.firstIndex(of: band) {
             image = Kernels.compiled.hslSelection.apply(extent: image.extent, arguments: [beforeHSL, image, Float(index)]) ?? image
         }
-        return image
+        return (image, overlay)
     }
 
     /// What bloom's and halation's wide blurs start from when the photo is too big to
@@ -165,7 +166,7 @@ public enum GradeGraph {
         guideInputs.maskOverlay = nil
         guideInputs.hslSelection = nil
         guideInputs.showClipping = false
-        return graded(recipe, guide, guideInputs)
+        return graded(recipe, guide, guideInputs).image
     }
 
     /// The photo as the tone curves see it, in the frame it's shown in (cropped and
@@ -173,6 +174,29 @@ public enum GradeGraph {
     public static func toneCurveInput(_ recipe: Recipe, base: CIImage, inputs: GradeInputs) -> CIImage {
         let image = beforeToneCurves(recipe, base, inputs)
         return inputs.applyGeometry ? geometry(image, recipe) : image
+    }
+
+    /// What a mask layer's tone, color and depth ranges measure, on the original frame:
+    /// the photo through Color Grading, with the enabled layers before it applied. What
+    /// tapping the photo to pick a tone or a color for that layer samples.
+    public static func maskInput(_ recipe: Recipe, layer: UUID, base: CIImage, inputs: GradeInputs) -> CIImage {
+        var inputs = inputs
+        inputs.maskOverlay = nil
+        inputs.hslSelection = nil
+        let image = beforeMasks(recipe, base, inputs).image
+        return MaskRenderer.apply(recipe.masks, to: image, inputs: inputs, before: layer).image
+    }
+
+    /// The stages through Color Grading, and the image the HSL mixer started from.
+    private static func beforeMasks(_ recipe: Recipe, _ base: CIImage, _ inputs: GradeInputs) -> (image: CIImage, beforeHSL: CIImage) {
+        var image = beforeToneCurves(recipe, base, inputs)
+        image = ToneCurves.apply(recipe, to: image)
+        image = color(image, recipe)
+        let beforeHSL = image
+        // While a band is shown, without the mixer: the band's colors as it finds them,
+        // so one it has desaturated still shows in color.
+        if inputs.hslSelection == nil { image = hsl(image, recipe) }
+        return (colorGrade(image, recipe), beforeHSL)
     }
 
     /// The stages up to the tone curves.

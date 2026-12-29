@@ -319,18 +319,19 @@ extension EditorModel {
         return (low, low + width)
     }
 
-    /// The color the mask stage sees at a point: the graded image before masks.
+    /// The color the selected layer's ranges measure at a point.
     func sampleColor(at point: NormalizedPoint) -> (L: Double, a: Double, b: Double)? {
         guard let rgb = sampleLinearRGB(at: point) else { return nil }
         return ColorMath.linearToOklab(max(rgb.r, 0), max(rgb.g, 0), max(rgb.b, 0))
     }
 
-    /// Linear sRGB at a point of the graded image before masks, averaged over 5 × 5 pixels.
+    /// Linear sRGB at a point, averaged over 5 × 5 pixels, of what the selected layer's
+    /// ranges measure (`GradeGraph.maskInput`): the photo before the film LUT, glow,
+    /// vignette and grain, with the layers before this one applied. Sampling the
+    /// finished photo picked a different value from the one the mask then looked for.
     func sampleLinearRGB(at point: NormalizedPoint) -> (r: Double, g: Double, b: Double)? {
-        guard let decoded = base else { return nil }
-        var withoutMasks = recipe
-        for layer in withoutMasks.masks { withoutMasks.removeMask(layer.id, at: HLCStamp(millis: 0, node: "sample")) }
-        let image = GradeGraph.apply(withoutMasks, to: decoded.image, inputs: GradeInputs(defaults: defaults, luts: app.lutStore, applyGeometry: false))
+        guard let source = tonePickSource, let layer = selectedMaskID else { return nil }
+        let image = GradeGraph.maskInput(recipe, layer: layer, base: source.image, inputs: source.inputs)
         let extent = image.extent
         let rect = CGRect(x: extent.minX + point.x * extent.width - 2, y: extent.minY + (1 - point.y) * extent.height - 2, width: 5, height: 5)
         var pixels = [Float](repeating: 0, count: 25 * 4)

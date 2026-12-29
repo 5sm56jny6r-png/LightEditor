@@ -149,6 +149,48 @@ struct FixedAIMasks: AIMaskProvider {
         #expect(abs(outside.x - outside.y) < 1e-3)
     }
 
+    /// The tint goes over the finished photo, so the vignette doesn't dim it in the
+    /// corners, and it follows the crop like the photo does.
+    @Test func overlayIsTintedOverTheFinishedPhoto() {
+        let base = solid(0.3, 0.3, 0.3, size: 200).cropped(to: CGRect(x: 0, y: 0, width: 200, height: 100))
+        var recipe = Recipe()
+        let everything = layer([MaskComponent(shape: .luminance(low: 0, high: 1, feather: 0.01))], adjustments: [:])
+        recipe.setMask(everything, at: testClock.now())
+        recipe.setScalar(.vignetteAmount, -100, at: testClock.now())
+        let vignetted = GradeGraph.apply(recipe, to: base, inputs: GradeInputs(defaults: .generic, maskOverlay: everything.id))
+        let corner = pixel(vignetted, x: 1, y: 1)
+        #expect(corner.x > 0.54, "the tint's red is \(corner.x) in the corner")
+
+        var cropped = Recipe()
+        let circle = layer([MaskComponent(shape: .radial(center: NormalizedPoint(x: 0.5, y: 0.5), radiusX: 0.15, radiusY: 0.3, angle: 0, feather: 0.1))], adjustments: [:])
+        cropped.setMask(circle, at: testClock.now())
+        cropped.set(.crop, .crop(CropGeometry(rect: NormalizedRect(x: 0.25, y: 0, width: 0.5, height: 1))), at: testClock.now())
+        let output = GradeGraph.apply(cropped, to: base, inputs: GradeInputs(defaults: .generic, maskOverlay: circle.id))
+        let e = output.extent
+        let inside = pixel(output, x: e.minX + 50, y: e.minY + 50), outside = pixel(output, x: e.minX + 95, y: e.minY + 50)
+        #expect(inside.x > inside.y + 0.1)
+        #expect(abs(outside.x - outside.y) < 1e-3)
+    }
+
+    /// Picking a tone or a color for a layer samples what that layer's ranges
+    /// measure: the earlier layers' changes, without the vignette or later layers.
+    @Test func maskInputIsWhatTheLayerMeasures() {
+        let base = solid(0.2, 0.2, 0.2, size: 200).cropped(to: CGRect(x: 0, y: 0, width: 200, height: 100))
+        var recipe = Recipe()
+        let first = layer([MaskComponent(shape: .luminance(low: 0, high: 1, feather: 0.01))], adjustments: [.exposure: 1])
+        var second = layer([MaskComponent(shape: .luminance(low: 0.4, high: 0.6, feather: 0.05))], adjustments: [.exposure: -1])
+        second.order = 2
+        recipe.setMask(first, at: testClock.now())
+        recipe.setMask(second, at: testClock.now())
+        recipe.setScalar(.vignetteAmount, -100, at: testClock.now())
+        let inputs = GradeInputs(defaults: .generic)
+        let forFirst = GradeGraph.maskInput(recipe, layer: first.id, base: base, inputs: inputs)
+        let forSecond = GradeGraph.maskInput(recipe, layer: second.id, base: base, inputs: inputs)
+        let plain = pixel(forFirst, x: 100, y: 50).x, brightened = pixel(forSecond, x: 100, y: 50).x
+        #expect(abs(brightened / plain - 2) < 0.1, "the second layer sees the first's +1 EV: \(plain) → \(brightened)")
+        #expect(abs(pixel(forSecond, x: 1, y: 1).x - brightened) < 1e-3, "no vignette")
+    }
+
     @Test func previewAndExportScaleMatch() {
         // The same recipe at two resolutions selects the same relative area.
         let small = CGRect(x: 0, y: 0, width: 200, height: 100), large = CGRect(x: 0, y: 0, width: 800, height: 400)
