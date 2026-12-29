@@ -37,25 +37,18 @@ enum SliderTracks {
     /// Darker to lighter. It stops short of black and white so the thumb stays visible.
     static let tone = Gradient(colors: [Color(white: 0.12), Color(white: 0.85)])
 
-    /// Hue runs from the band's left neighbor through its own color to the right
-    /// neighbor: the HSL kernel shifts a band about as far as the next band's center.
-    /// Saturation runs from gray to the band's color, luminance from dark to light.
+    /// Hue runs through the colors the mixer turns the band's own color to, from -100
+    /// to +100 (it stops well short of the neighboring bands). Saturation runs from
+    /// gray to the band's color, luminance from dark to light.
     static func hslGradient(_ band: HueBand, _ component: HSLComponent) -> Gradient {
         let hue = band.swatchHue
-        let bands = HueBand.allCases
-        let index = bands.firstIndex(of: band)!
-        let previous = bands[(index + bands.count - 1) % bands.count].swatchHue
-        let next = bands[(index + 1) % bands.count].swatchHue
         func color(_ degrees: Double, saturation: Double = 0.8, brightness: Double = 0.9) -> Color {
             Color(hue: (degrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) / 360,
                   saturation: saturation, brightness: brightness)
         }
         switch component {
         case .hue:
-            // Unwrap around red so the left neighbor sits below this hue and the right above.
-            let left = previous > hue ? previous - 360 : previous
-            let right = next < hue ? next + 360 : next
-            return Gradient(colors: [color(left), color(hue), color(right)])
+            return Gradient(colors: band.hueTrack().map { Color(.sRGB, red: $0.r, green: $0.g, blue: $0.b) })
         case .saturation:
             return Gradient(colors: [Color(white: 0.55), color(hue)])
         case .luminance:

@@ -176,7 +176,7 @@ public enum Kernels {
     // over its two neighboring bands, so adjustments blend smoothly with no banding.
     // Neutral pixels are left alone because every effect scales with chroma.
 
-    constant float kBandHue[9] = { 0.51, 0.96, 1.92, 2.49, 3.40, 4.61, 5.06, 5.73, 6.79 };  // radians, wraps
+    constant float kBandHue[9] = { \#(HueBand.kernelCenters) };  // radians, wraps
 
     float bandParam(int i, float4 lo, float4 hi) {
         int j = i % 8;
@@ -198,7 +198,7 @@ public enum Kernels {
         float lumShift = mix(bandParam(i, lumLo, lumHi), bandParam(i + 1, lumLo, lumHi), t);
 
         float chromaWeight = smoothstep(0.0, 0.06, chroma);
-        float newHue = h + hueShift * 0.5 * chromaWeight;
+        float newHue = h + hueShift * \#(HueBand.maxHueTurn) * chromaWeight;
         float newChroma = chroma * max(1.0 + satShift * chromaWeight, 0.0);
         float newL = lab.x * (1.0 + lumShift * 0.35 * chromaWeight);
         float3 outLab = float3(newL, newChroma * cos(newHue), newChroma * sin(newHue));
@@ -412,7 +412,7 @@ public enum Kernels {
     // gray at the same lightness, as other editors show a selected color range
     // (darkening made partly affected colors look unselected).
     static let hslSelectionSource = #"""
-    constant float kSelectHue[9] = { 0.51, 0.96, 1.92, 2.49, 3.40, 4.61, 5.06, 5.73, 6.79 };
+    constant float kSelectHue[9] = { \#(HueBand.kernelCenters) };
 
     extern "C" [[stitchable]] float4 hslSelectionKernel(coreimage::sample_t before, coreimage::sample_t shown, float band) {
         float3 lab = linearToOklab(before.rgb);

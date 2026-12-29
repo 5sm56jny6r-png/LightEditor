@@ -53,7 +53,7 @@ Every editing slider and color wheel behaves the same way:
 - **Double-tap** a slider or wheel to reset it to its default.
 - **Press and hold** a slider or wheel to see the photo without that setting. A "Without exposure" badge shows until release.
 - Bipolar sliders fill from their default position (a small tick), not from the left end.
-- **Colored tracks** show what moving a slider does, where the effect has a color: Temperature runs blue to amber, Tint green to magenta, Saturation and Vibrance gray to the full spectrum, Exposure, Highlights, Shadows, Whites, Blacks and grade Luminance dark to light. In the HSL mixer, Hue runs from the band's neighbor on one side, through its own color, to the neighbor on the other (Green: yellow, green, aqua), Saturation from gray to the band's color, and Luminance from a dark to a light shade of it. Mask sliders use the same tracks. A colored track shows the default as a tick and no fill; other sliders keep the amber fill.
+- **Colored tracks** show what moving a slider does, where the effect has a color: Temperature runs blue to amber, Tint green to magenta, Saturation and Vibrance gray to the full spectrum, Exposure, Highlights, Shadows, Whites, Blacks and grade Luminance dark to light. In the HSL mixer, Hue runs through the colors the mixer really turns the band's color to, from −100 to +100 (Green: yellow-green, green, teal-green; it stops well short of the neighboring bands), Saturation from gray to the band's color, and Luminance from a dark to a light shade of it. Mask sliders use the same tracks. A colored track shows the default as a tick and no fill; other sliders keep the amber fill.
 - Only horizontal drags start on a slider; vertical swipes scroll the panel.
 
 ## Zoom

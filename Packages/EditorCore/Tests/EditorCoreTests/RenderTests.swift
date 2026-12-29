@@ -221,6 +221,29 @@ func chroma(_ p: SIMD4<Float>) -> Double {
         #expect((14...18).contains(peak), "red sits at P3's encoded 0.05, bin \(peak)")
     }
 
+    /// The Hue slider's track ends at the colors the mixer really turns the band's
+    /// color to at -100 and +100 (it used to run to the neighboring bands' swatches,
+    /// up to 40° further than the mixer goes).
+    @Test(arguments: HueBand.allCases)
+    func hueTrackEndsWhereTheMixerTurns(band: HueBand) {
+        func hue(_ r: Double, _ g: Double, _ b: Double) -> Double {
+            let lab = ColorMath.linearToOklab(r, g, b)
+            return atan2(lab.b, lab.a)
+        }
+        let track = band.hueTrack()
+        let middle = track[track.count / 2]
+        let color = solid(ColorMath.srgbToLinear(middle.r), ColorMath.srgbToLinear(middle.g), ColorMath.srgbToLinear(middle.b), size: 4)
+        for (value, end) in [(-100.0, track.first!), (100.0, track.last!)] {
+            var recipe = Recipe()
+            recipe.setScalar(.hsl(band, .hue), value, at: testClock.now())
+            let turned = pixel(GradeGraph.hsl(color, recipe), x: 2, y: 2)
+            let rendered = hue(Double(turned.x), Double(turned.y), Double(turned.z))
+            let shown = hue(ColorMath.srgbToLinear(end.r), ColorMath.srgbToLinear(end.g), ColorMath.srgbToLinear(end.b))
+            let gap = abs(remainder(rendered - shown, 2 * .pi))
+            #expect(gap < 0.02, "\(band) at \(value): the track shows hue \(shown), the mixer gives \(rendered)")
+        }
+    }
+
     @Test func histogramIsNormalized() {
         let histogram = Histogram.compute(solid(0.2, 0.2, 0.2, size: 64))
         #expect(histogram.luma.count == Histogram.binCount)

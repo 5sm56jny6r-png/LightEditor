@@ -41,6 +41,33 @@ public enum HueBand: String, CaseIterable, Sendable, Codable, Identifiable {
     public var id: String { rawValue }
     public var displayName: String { rawValue.capitalized }
 
+    /// The band centers as OkLCh hue angles (radians), where the HSL mixer works, in
+    /// band order, then red's again a turn later so the last band wraps. The mixer's
+    /// and the band view's kernels are built from these.
+    static let centers = [0.51, 0.96, 1.92, 2.49, 3.40, 4.61, 5.06, 5.73, 6.79]
+
+    /// How far the Hue slider at ±100 turns the band's own colors, in radians.
+    static let maxHueTurn = 0.5
+
+    /// `centers` as a Metal array's contents.
+    static var kernelCenters: String { centers.map { "\($0)" }.joined(separator: ", ") }
+
+    /// The band's center as an OkLCh hue angle (radians).
+    public var center: Double { Self.centers[Self.allCases.firstIndex(of: self)!] }
+
+    /// Colors along the Hue slider's track, gamma-encoded sRGB, from -100 to +100: the
+    /// band's swatch color turned as far either way as the mixer turns it. (The mixer
+    /// stops well short of the neighboring bands' centers.)
+    public func hueTrack(stops: Int = 7) -> [(r: Double, g: Double, b: Double)] {
+        let swatch = ColorMath.hsvToRGB(hue: swatchHue, saturation: 0.8, value: 0.9)
+        let lab = ColorMath.linearToOklab(ColorMath.srgbToLinear(swatch.r), ColorMath.srgbToLinear(swatch.g), ColorMath.srgbToLinear(swatch.b))
+        let chroma = (lab.a * lab.a + lab.b * lab.b).squareRoot()
+        return (0..<max(stops, 2)).map { i in
+            let turn = (Double(i) / Double(max(stops, 2) - 1) * 2 - 1) * Self.maxHueTurn
+            return ColorMath.srgbColor(lightness: lab.L, chroma: chroma, hue: center + turn)
+        }
+    }
+
     /// Band center as an sRGB hue angle in degrees, used for UI swatches.
     public var swatchHue: Double {
         switch self {

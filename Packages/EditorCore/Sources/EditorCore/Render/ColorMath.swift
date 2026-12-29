@@ -25,6 +25,38 @@ public enum ColorMath {
         v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
     }
 
+    public static func linearToSRGB(_ v: Double) -> Double {
+        v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055
+    }
+
+    public static func oklabToLinear(_ L: Double, _ a: Double, _ b: Double) -> (r: Double, g: Double, b: Double) {
+        let l = pow(L + 0.3963377774 * a + 0.2158037573 * b, 3)
+        let m = pow(L - 0.1055613458 * a - 0.0638541728 * b, 3)
+        let s = pow(L - 0.0894841775 * a - 1.2914855480 * b, 3)
+        return (
+            4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+            -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+            -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+        )
+    }
+
+    /// An OkLCh color (hue in radians) as gamma-encoded sRGB, with its chroma reduced
+    /// as far as it takes to fit, so its hue and lightness stay.
+    public static func srgbColor(lightness: Double, chroma: Double, hue: Double) -> (r: Double, g: Double, b: Double) {
+        func linear(_ c: Double) -> (r: Double, g: Double, b: Double) { oklabToLinear(lightness, c * cos(hue), c * sin(hue)) }
+        func fits(_ c: (r: Double, g: Double, b: Double)) -> Bool { [c.r, c.g, c.b].allSatisfy { $0 >= 0 && $0 <= 1 } }
+        var low = 0.0, high = chroma
+        if !fits(linear(high)) {
+            for _ in 0..<24 {
+                let middle = (low + high) / 2
+                if fits(linear(middle)) { low = middle } else { high = middle }
+            }
+            high = low
+        }
+        let c = linear(high)
+        return (linearToSRGB(min(max(c.r, 0), 1)), linearToSRGB(min(max(c.g, 0), 1)), linearToSRGB(min(max(c.b, 0), 1)))
+    }
+
     public static func linearToOklab(_ r: Double, _ g: Double, _ b: Double) -> (L: Double, a: Double, b: Double) {
         let l = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
         let m = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
