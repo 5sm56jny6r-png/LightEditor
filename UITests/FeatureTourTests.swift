@@ -778,6 +778,87 @@ final class FeatureTourTests: XCTestCase {
         shot("reopened-still-turned")
     }
 
+    /// The UI pass for fit and clarity: the album's name is the album menu, Auto is a
+    /// pill with a full touch target, Crop insets the photo so its corner handles leave
+    /// the screen edge, and Retouch keeps Show spots · Clear all · Done pinned below its
+    /// tools. On iPad the view bar labels Crop, Retouch and History.
+    func testUIPolish() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "tour-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: UITestConfig.libraryPath), to: library)
+        app = UITestConfig.makeApp()
+        app.launchArguments = ["-FixtureLibrary", library.path, "-ResetState", "YES", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        XCTAssertTrue(element("library.photo.0").waitForExistence(timeout: 30), "the library never showed")
+        pause(1)
+        shot("library")
+
+        // The title is the album menu.
+        let bar = app.navigationBars.firstMatch
+        let title = bar.identifier
+        let titleMenu = bar.buttons[title].firstMatch
+        if titleMenu.waitForExistence(timeout: 3) {
+            titleMenu.tap()
+            pause(0.8)
+            shot("album-title-menu")
+            let recent = app.buttons["Recently Edited"].firstMatch
+            if recent.waitForExistence(timeout: 2) {
+                recent.tap()
+                pause(1)
+                shot("recently-edited-album")
+                bar.buttons["Recently Edited"].firstMatch.tap()
+                pause(0.8)
+                app.buttons[title].firstMatch.tap()
+                pause(1)
+            } else {
+                XCTFail("the album menu has no Recently Edited")
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+            }
+        } else {
+            XCTFail("the album title isn't a menu")
+        }
+
+        XCTAssertTrue(tapIfPresent("library.photo.0", timeout: 10), "no photo to open")
+        XCTAssertTrue(waitUntilEnabled("editor.export", timeout: 120), "the editor never finished decoding")
+        tab("Light")
+        shot("editor-light-auto-pill")
+        XCTAssertTrue(tapIfPresent("light.auto"), "no Auto button")
+        pause(1.5)
+        shot("auto-tone-applied")
+
+        XCTAssertTrue(tapIfPresent("editor.crop") || tapIfPresent("Crop"), "no crop tool")
+        pause(1.2)
+        shot("crop-inset-from-the-edges")
+        XCTAssertTrue(tapIfPresent("aspect.4:5"), "no 4:5 chip")
+        pause(0.8)
+        XCTAssertTrue(tapIfPresent("aspect.swap"), "no swap button")
+        pause(0.8)
+        shot("crop-4-5-swapped")
+        XCTAssertTrue(tapIfPresent("aspect.Free"), "no Free chip")
+        XCTAssertTrue(tapIfPresent("crop.reset"), "no Reset button")
+        XCTAssertTrue(tapIfPresent("crop.done"), "no Done button")
+        pause(1)
+
+        XCTAssertTrue(tapIfPresent("editor.retouch") || tapIfPresent("view.retouch") || tapIfPresent("Retouch"), "no Retouch button")
+        pause(1.2)
+        shot("retouch-footer-pinned")
+        let canvas = element("retouch.canvas")
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            .press(forDuration: 0.3, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.52)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        pause(2)
+        shot("retouch-spot-selected")
+        XCTAssertTrue(element("retouch.done").isHittable, "Done went off screen with a spot selected")
+        XCTAssertTrue(tapIfPresent("retouch.done"), "no Done button")
+        pause(1)
+
+        if tapIfPresent("view.history", timeout: 2) {
+            pause(0.8)
+            shot("history-popover")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap()
+            pause(0.6)
+        }
+        shot("editor-after-tour")
+    }
+
     // MARK: Helpers
 
     /// Recovering from failures: a Detail change whose decode fails leaves the photo

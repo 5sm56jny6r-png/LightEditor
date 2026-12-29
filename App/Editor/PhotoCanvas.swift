@@ -258,8 +258,8 @@ struct PhotoCanvas: View {
         return frame.minX + position.x * frame.width > size.width - 140 && frame.minY + position.y * frame.height < 95
     }
 
-    /// The Mac shows the histogram in the inspector and the camera and decoder in the
-    /// toolbar, so the photo keeps them only in full screen, where neither is shown.
+    /// The Mac shows the histogram in the inspector and the camera and decoder under the
+    /// window's title, so the photo keeps them only in full screen, where neither shows.
     private var showsInfoOverlays: Bool {
         #if os(macOS)
         model.fullScreen

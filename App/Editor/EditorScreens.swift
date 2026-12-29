@@ -677,9 +677,10 @@ struct WorkspaceEditorView: View {
         .toolbar(model.fullScreen ? .hidden : .visible, for: .navigationBar)
         .statusBarHidden(model.fullScreen)
         #else
-        // The window keeps the filename as its title (Window menu, Mission Control), but
-        // the toolbar shows it once, in the center with the camera and decoder.
-        .toolbar(removing: .title)
+        // The window's own title, with the camera and decoder below it, is the only title:
+        // the toolbar's center has just the status and job pill. (Removing the window
+        // title instead left the window without a name for VoiceOver and the Window menu.)
+        .navigationSubtitle(model.isRedecoding ? "Re-decoding RAW \(model.info?.decoderVersion ?? "")" : model.badge)
         .onExitCommand { if model.fullScreen { model.fullScreen = false } }
         #endif
         .overlay(alignment: .bottom) { ToastView(message: model.app.toast).padding(.bottom, 60) }
@@ -847,6 +848,22 @@ struct WorkspaceEditorView: View {
                 .accessibilityIdentifier("toolbar.redo")
         }
         #endif
+        #if os(macOS)
+        // The window's title has the filename; the center holds only what's going on, and
+        // only while something is (an empty item still gets a glass capsule).
+        if model.previewStatus != nil || JobTrayPill.hasJobs(model.app.jobs) {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 12) {
+                    PreviewStatusIndicator(model: model, showsLabel: true)
+                    JobTrayPill(jobs: model.app.jobs)
+                }
+                .environment(\.interfaceTheme, interfaceTheme)
+                // macOS 27 clips toolbar items to their glass capsule; the padding keeps
+                // the pill's edge inside it.
+                .padding(.horizontal, 10)
+            }
+        }
+        #else
         ToolbarItem(placement: .principal) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -862,10 +879,11 @@ struct WorkspaceEditorView: View {
                 JobTrayPill(jobs: model.app.jobs)
             }
             .environment(\.interfaceTheme, interfaceTheme)
-            // macOS 27 draws a glass capsule behind toolbar items and clips to it; without
-            // room inside, the title's first letters and the pill's edge were cut off.
+            // Toolbar items clip to their glass capsule; without room inside, the title's
+            // first letters and the pill's edge were cut off.
             .padding(.horizontal, 10)
         }
+        #endif
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Copy Edits", systemImage: "doc.on.doc") { model.copyEdits() }
                 .disabled(model.recipe.isIdentity)
