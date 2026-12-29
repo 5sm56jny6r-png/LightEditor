@@ -15,9 +15,11 @@ shared by every run on the machine, keeps the Mac usable:
   - Bounded disk. Each slot keeps one simulator per device type it has run, and each
     holds about 3 GB once booted (the app, system assets, the tests' files) and grows
     run after run; 11 of them once filled the disk. So when a run releases its slots,
-    a simulator holding more than LIGHTEDITOR_SIM_MAX_GB (5) is erased, and only the
-    LIGHTEDITOR_SIM_KEEP (6) most recently used pool simulators are kept: older idle
-    ones are deleted, then, and by the sweep each run starts with.
+    the copies of the fixture library its UI tests left in the test runner's tmp
+    folder are deleted, a simulator still holding more than LIGHTEDITOR_SIM_MAX_GB (5)
+    is erased, and only the LIGHTEDITOR_SIM_KEEP (6) most recently used pool
+    simulators are kept: older idle ones are deleted, then and by the sweep each run
+    starts with.
   - No leaks. A run's simulators are shut down when it releases its slots, and a
     guard process, detached from the run's process group, shuts them down if the run
     dies without releasing (killed, timed out, its terminal closed). Every run also
@@ -47,7 +49,9 @@ State lives in /private/tmp/LightEditorSimPool (state.json, under a file lock).
 import fcntl
 import json
 import os
+import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -69,6 +73,9 @@ LEGACY_AGE = 3 * 3600
 MAX_DATA_BYTES = float(os.environ.get("LIGHTEDITOR_SIM_MAX_GB", 5)) * 1e9
 # Pool simulators kept between runs, across slots and device types.
 KEEP = max(1, int(os.environ.get("LIGHTEDITOR_SIM_KEEP", 6)))
+# The UI tests copy the fixture library into their runner's tmp folder, about 85 MB a
+# test, and never delete it; it goes when the run's slots are released.
+RUNNER = "com.chriskonstad.lighteditor.uitests.xctrunner"
 
 
 def slot_count():
@@ -179,13 +186,51 @@ def reclaim(slots, note=""):
                     del state["slots"][str(k)]
 
 
+def clear_test_files(data_path):
+    """Empties the UI test runner's tmp folder in a shut-down simulator's data."""
+    apps = os.path.join(data_path, "Containers", "Data", "Application")
+    try:
+        containers = os.listdir(apps)
+    except OSError:
+        return
+    for container in containers:
+        try:
+            with open(os.path.join(apps, container, ".com.apple.mobile_container_manager.metadata.plist"), "rb") as f:
+                if plistlib.load(f).get("MCMMetadataIdentifier") != RUNNER:
+                    continue
+        except (OSError, plistlib.InvalidFileException):
+            continue
+        tmp = os.path.join(apps, container, "tmp")
+        for name in os.listdir(tmp) if os.path.isdir(tmp) else []:
+            path = os.path.join(tmp, name)
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+
+
+def data_size(path):
+    try:
+        out = subprocess.run(["du", "-sk", path], capture_output=True, text=True, timeout=120).stdout
+        return int(out.split()[0]) * 1024
+    except (subprocess.TimeoutExpired, ValueError, IndexError):
+        return 0
+
+
 def erase_oversized(slots):
-    """Erases the slots' shut-down simulators that grew past MAX_DATA_BYTES. Only for
-    slots this process holds, so nothing boots them meanwhile."""
+    """Clears the test files from the slots' shut-down simulators, and erases those
+    that still hold more than MAX_DATA_BYTES. Only for slots this process holds, so
+    nothing boots them meanwhile."""
     wanted = {str(s) for s in slots}
     for d in pool_devices():
-        if d["slot"] in wanted and d["state"] == "Shutdown" and d["size"] > MAX_DATA_BYTES:
-            log(f"simpool: erasing {d['name']}, which grew to {d['size'] / 1e9:.1f} GB")
+        if d["slot"] not in wanted or d["state"] != "Shutdown" or not d["path"]:
+            continue
+        clear_test_files(d["path"])
+        if d["size"] > MAX_DATA_BYTES and (size := data_size(d["path"])) > MAX_DATA_BYTES:
+            log(f"simpool: erasing {d['name']}, which grew to {size / 1e9:.1f} GB")
             try:
                 simctl("erase", d["udid"], timeout=300, check=False)
             except SystemExit as e:
@@ -255,7 +300,8 @@ def pool_devices():
         for d in entries:
             if m := POOL_NAME.match(d["name"]):
                 pool.append({"udid": d["udid"], "name": d["name"], "state": d["state"], "slot": m["slot"],
-                             "last_used": d.get("lastUsedAt", ""), "size": d.get("dataPathSize", 0)})
+                             "last_used": d.get("lastUsedAt", ""), "size": d.get("dataPathSize", 0),
+                             "path": d.get("dataPath", "")})
     return pool
 
 
