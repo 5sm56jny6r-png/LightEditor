@@ -12,6 +12,12 @@ shared by every run on the machine, keeps the Mac usable:
     created once and booted again by each run that leases slot K, so a run neither
     pays for a first boot nor creates and deletes simulators (simctl create and
     delete are what hung when the machine was loaded).
+  - Bounded disk. Each slot keeps one simulator per device type it has run, and each
+    holds about 3 GB once booted (the app, system assets, the tests' files) and grows
+    run after run; 11 of them once filled the disk. So when a run releases its slots,
+    a simulator holding more than LIGHTEDITOR_SIM_MAX_GB (5) is erased, and only the
+    LIGHTEDITOR_SIM_KEEP (6) most recently used pool simulators are kept: older idle
+    ones are deleted, then, and by the sweep each run starts with.
   - No leaks. A run's simulators are shut down when it releases its slots, and a
     guard process, detached from the run's process group, shuts them down if the run
     dies without releasing (killed, timed out, its terminal closed). Every run also
@@ -34,6 +40,8 @@ State lives in /private/tmp/LightEditorSimPool (state.json, under a file lock).
   simpool.py sweep                      the cleanup every run does first
   simpool.py status                     who holds what, and what's booted
   simpool.py clean                      sweep, then delete every idle pool simulator
+  simpool.py trim                       erase oversized idle pool simulators, delete the
+                                        least recently used ones beyond the cap
 """
 
 import fcntl
@@ -56,6 +64,11 @@ LEASE_LIMIT = int(os.environ.get("LIGHTEDITOR_SIM_LEASE_LIMIT", 3 * 3600))
 # that died. Only ones this old are deleted: a younger one may belong to a live run of
 # an older checkout's script.
 LEGACY_AGE = 3 * 3600
+# A pool simulator holding more data than this is erased when its slot is released. A
+# freshly booted one with the app installed holds about 3 GB.
+MAX_DATA_BYTES = float(os.environ.get("LIGHTEDITOR_SIM_MAX_GB", 5)) * 1e9
+# Pool simulators kept between runs, across slots and device types.
+KEEP = max(1, int(os.environ.get("LIGHTEDITOR_SIM_KEEP", 6)))
 
 
 def slot_count():
@@ -158,11 +171,55 @@ def reclaim(slots, note=""):
                 taken.append(k)
     try:
         shutdown_slots(taken)
+        erase_oversized(taken)
     finally:
         with locked_state() as state:
             for k in taken:
                 if state["slots"].get(str(k), {}).get("owner") == os.getpid():
                     del state["slots"][str(k)]
+
+
+def erase_oversized(slots):
+    """Erases the slots' shut-down simulators that grew past MAX_DATA_BYTES. Only for
+    slots this process holds, so nothing boots them meanwhile."""
+    wanted = {str(s) for s in slots}
+    for d in pool_devices():
+        if d["slot"] in wanted and d["state"] == "Shutdown" and d["size"] > MAX_DATA_BYTES:
+            log(f"simpool: erasing {d['name']}, which grew to {d['size'] / 1e9:.1f} GB")
+            try:
+                simctl("erase", d["udid"], timeout=300, check=False)
+            except SystemExit as e:
+                log(str(e))
+
+
+def trim():
+    """Keeps the KEEP most recently used pool simulators: deletes older ones whose slot
+    nobody holds (taking those slots over meanwhile), and erases oversized idle ones."""
+    pool = pool_devices()
+    if len(pool) <= KEEP and all(d["size"] <= MAX_DATA_BYTES for d in pool):
+        return
+    me = holder_for(os.getpid(), "simpool trim")
+    me["reclaiming"] = True
+    with locked_state() as state:
+        free = {str(k) for k in range(1, 100)} - set(state["slots"])
+        for k in free:
+            state["slots"][k] = me
+    try:
+        pool = pool_devices()
+        newest_first = sorted(pool, key=lambda d: d["last_used"] or "", reverse=True)
+        doomed = [d for d in newest_first[KEEP:] if d["slot"] in free and d["state"] == "Shutdown"]
+        if doomed:
+            log(f"simpool: deleting {len(doomed)} least recently used pool simulator(s), keeping {KEEP} (LIGHTEDITOR_SIM_KEEP)")
+            try:
+                simctl("delete", *[d["udid"] for d in doomed], timeout=300, check=False)
+            except SystemExit as e:
+                log(str(e))
+        erase_oversized(int(k) for k in free)
+    finally:
+        with locked_state() as state:
+            for k in free:
+                if state["slots"].get(k, {}).get("owner") == os.getpid():
+                    del state["slots"][k]
 
 
 def holder_for(owner, label):
@@ -188,6 +245,18 @@ def devices():
     for runtime, entries in listing["devices"].items():
         for d in entries:
             yield d["udid"], d["name"], d["state"], runtime, d.get("dataPath", "")
+
+
+def pool_devices():
+    """The pool's simulators, as dicts: udid, name, state, slot, last_used, size."""
+    listing = json.loads(simctl("list", "devices", "-j", timeout=60).stdout)
+    pool = []
+    for entries in listing["devices"].values():
+        for d in entries:
+            if m := POOL_NAME.match(d["name"]):
+                pool.append({"udid": d["udid"], "name": d["name"], "state": d["state"], "slot": m["slot"],
+                             "last_used": d.get("lastUsedAt", ""), "size": d.get("dataPathSize", 0)})
+    return pool
 
 
 def newest_runtime(device_type):
@@ -274,6 +343,7 @@ def release(owner):
                 del state["locks"][name]
     reclaim(mine)
     reclaim(stale, "freeing, from a run that ended without releasing it,")
+    trim()
 
 
 def cmd_release(args):
@@ -434,7 +504,12 @@ def sweep_work_folders():
 
 def cmd_sweep(args):
     sweep()
+    trim()
     sweep_work_folders()
+
+
+def cmd_trim(args):
+    trim()
 
 
 def cmd_clean(args):
@@ -461,6 +536,8 @@ def cmd_status(args):
     booted = [(name, udid) for udid, name, s, _, _ in devices() if s != "Shutdown"]
     ours = [b for b in booted if b[0].startswith(PREFIX)]
     others = [b for b in booted if not b[0].startswith(PREFIX)]
+    pool = pool_devices()
+    print(f"Pool simulators: {len(pool)} (keeps {KEEP}, LIGHTEDITOR_SIM_KEEP), {sum(d['size'] for d in pool) / 1e9:.1f} GB")
     print(f"Booted LightEditor test simulators: {len(ours)}")
     for name, udid in ours:
         print(f"  {name} ({udid})")
@@ -503,7 +580,7 @@ def main():
     p.add_argument("name")
     p.add_argument("--owner", type=int, required=True)
     p.set_defaults(func=cmd_unlock)
-    for name, func in [("sweep", cmd_sweep), ("status", cmd_status), ("clean", cmd_clean)]:
+    for name, func in [("sweep", cmd_sweep), ("status", cmd_status), ("clean", cmd_clean), ("trim", cmd_trim)]:
         sub.add_parser(name).set_defaults(func=func)
     args = parser.parse_args()
     args.func(args)
