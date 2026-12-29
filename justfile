@@ -110,8 +110,8 @@ test-ios:
 
 # Every gate that must pass before a merge or a TestFlight upload (scripts/test-all.sh):
 # unit, real-RAW, AI-model, sanitizer and performance-budget tests, the iOS device build and
-# the UI tests, side by side under a hang detector, ~15 min. `--full` adds the largest-text
-# and landscape audits; `--no-ui` skips the UI tests.
+# the UI tests, side by side under a hang detector, ~15 min. `--full` adds the landscape
+# audits; `--no-ui` skips the UI tests.
 [group('quality')]
 check *flags:
     scripts/test-all.sh "$@"

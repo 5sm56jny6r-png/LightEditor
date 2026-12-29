@@ -1,6 +1,6 @@
 #!/bin/zsh
 # UI tests in iOS simulators, sharded so they run side by side: each screen-audit
-# configuration (default text size, the largest accessibility size, iPad landscape),
+# configuration (default text size, landscape),
 # the journeys, the behavior, interruption and Gray interface tests, and the recovery tests are a shard each. The app
 # runs with the Main Thread Checker and the Thread Performance Checker loaded, and
 # any report from our code fails the run.
@@ -10,6 +10,9 @@
 #                                        interruptions (scripts/test-all.sh's default)
 #   scripts/test-ui.sh --all             ...plus iPhone 18 Pro Max and iPad Pro 13-inch
 #   scripts/test-ui.sh --devices "iPhone 17e,iPad Air 11-inch (M4)"
+#   scripts/test-ui.sh --only testScreensAtLargestAccessibilityTextSize
+#                                        the largest-text audit: not run by default, since the
+#                                        accessibility text sizes aren't a layout target
 #   scripts/test-ui.sh --only testScreensAtDefaultTextSize     one test method
 #   scripts/test-ui.sh --only JourneyTests                     one class (or Class/method);
 #                                        repeat --only for several, each a shard of its own
@@ -106,7 +109,6 @@ else
         add_shard $device "ScreenAuditTests/testScreensAtDefaultTextSize"
         add_shard $device "EditorBehaviorTests InterruptionTests GrayInterfaceTests"
         add_shard $device "RecoveryTests"
-        (( quick )) || add_shard $device "ScreenAuditTests/testScreensAtLargestAccessibilityTextSize"
     done
     # Always cover a 390 pt iPhone with Accessibility › Button Shapes enabled (issue #7).
     (( custom_devices )) || add_shard "iPhone 12 Pro" "ScreenAuditTests/testEditorWithButtonShapes"
