@@ -1540,6 +1540,11 @@ final class EditorModel: Identifiable {
         /// The photo is still loading; a copy asked for now happens once its edit is read.
         case waitingToOpen
         case blocked(String)
+
+        var isBlocked: Bool {
+            if case .blocked = self { return true }
+            return false
+        }
     }
 
     var copyState: CopyState {

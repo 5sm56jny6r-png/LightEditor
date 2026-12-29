@@ -917,11 +917,22 @@ struct WorkspaceEditorView: View {
         }
         #endif
         ToolbarItemGroup(placement: .primaryAction) {
+            #if os(macOS)
+            // The Mac explains in the tooltip and on a right-click; a press-and-hold
+            // menu in a Mac toolbar reads as a button with no action.
+            Button { model.copyEdits() } label: {
+                Label("Copy Edits", systemImage: "doc.on.doc")
+                    .opacity(model.copyState.isBlocked ? 0.5 : 1)
+            }
+            .help("\(model.copyExplanation) (⇧⌘C)")
+            .contextMenu { Text(model.copyExplanation) }
+            .accessibilityIdentifier("toolbar.copy")
+            #else
             CopyEditsMenu(model: model) {
                 Label("Copy Edits", systemImage: "doc.on.doc")
             }
-            .help("\(model.copyExplanation) (⇧⌘C)")
             .accessibilityIdentifier("toolbar.copy")
+            #endif
             Button("Paste Edits", systemImage: "doc.on.clipboard") { model.showPaste = true }
                 .disabled(model.app.clipboard == nil)
                 .help(model.app.clipboard == nil ? "Paste edits: copy a photo's edits first" : "Paste the copied edits onto this photo (⇧⌘V)")
@@ -1093,17 +1104,12 @@ struct CopyEditsMenu<Label: View>: View {
                 .accessibilityIdentifier("copy.confirm")
         } label: {
             label()
-                .opacity(isBlocked ? 0.5 : 1)
+                .opacity(model.copyState.isBlocked ? 0.5 : 1)
         } primaryAction: {
             model.copyEdits()
         }
         .menuIndicator(.hidden)
         .accessibilityHint("Press and hold to see what's copied")
-    }
-
-    private var isBlocked: Bool {
-        if case .blocked = model.copyState { return true }
-        return false
     }
 }
 
