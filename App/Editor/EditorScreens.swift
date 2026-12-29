@@ -50,6 +50,7 @@ struct CompactEditorView: View {
     @Environment(\.accessibilityShowButtonShapes) private var showButtonShapes
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.interfaceTheme) private var interfaceTheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(CanvasBackground.defaultsKey) private var storedCanvasBackground: String?
 
     private var canvasBackground: CanvasBackground {
@@ -58,9 +59,10 @@ struct CompactEditorView: View {
 
     private var isLandscape: Bool { !roomy && verticalSizeClass == .compact }
 
-    private var photoFraction: CGFloat {
-        if model.isCropping || model.isRetouching { return roomy ? 0.6 : 0.55 }
-        return roomy ? 0.5 : 0.42
+    /// Crop and Retouch (and placing corners) size their tools to what they hold.
+    private var toolMode: CompactEditorLayout.ToolMode {
+        if model.isCropping { return model.editingCorners ? .corners : .crop }
+        return model.isRetouching ? .retouch : .none
     }
 
     /// Trailing controls column width in iPhone landscape: leaves the photo as large as
@@ -79,7 +81,10 @@ struct CompactEditorView: View {
             } else {
                 CompactEditorLayout(
                     isLandscape: isLandscape,
-                    photoFraction: photoFraction,
+                    roomy: roomy,
+                    toolMode: toolMode,
+                    photoAspect: model.canvasAspect,
+                    photoInset: model.isCropping ? Theme.minTouch : 0,
                     panelWidth: Self.landscapePanelWidth(for: proxy.size.width)
                 ) {
                     topBar
@@ -247,12 +252,26 @@ struct CompactEditorView: View {
         Group {
             if model.isRedecoding {
                 Label("Re-decoding RAW \(model.info?.decoderVersion ?? "")", systemImage: "arrow.triangle.2.circlepath")
+                    .accessibilityIdentifier("editor.title")
             } else if model.phase == .decoding {
                 Label("Decoding RAW \(model.info?.decoderVersion ?? "")", systemImage: "hourglass")
+                    .accessibilityIdentifier("editor.title")
             } else {
-                HStack(spacing: 6) {
-                    Text(model.filename)
-                    PreviewStatusIndicator(model: model)
+                VStack(spacing: 0) {
+                    HStack(spacing: 6) {
+                        // The identifier sits on each part, so the badge keeps its own.
+                        Text(model.filename)
+                            .accessibilityIdentifier("editor.title")
+                        PreviewStatusIndicator(model: model)
+                    }
+                    // The camera and decoder, under the name rather than on the photo.
+                    if !model.badge.isEmpty && !dynamicTypeSize.isAccessibilitySize {
+                        Text(model.badge)
+                            .font(.caption2)
+                            .foregroundStyle(Theme.textSecondary)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                            .accessibilityIdentifier("decoderBadge")
+                    }
                 }
             }
         }
@@ -265,7 +284,6 @@ struct CompactEditorView: View {
         .layoutPriority(1)
         .foregroundStyle(Theme.textPrimary)
         .chromeLargeContentViewer(model.filename, systemImage: "photo")
-        .accessibilityIdentifier("editor.title")
     }
 
     private var topBarTrailing: some View {
@@ -476,16 +494,48 @@ struct CompactEditorView: View {
 /// Arranges `CompactEditorView`'s three persistent subviews (`topBar`, `photoSection`,
 /// `toolsSection`) either stacked vertically (portrait / roomy) or side by side
 /// (iPhone landscape) without changing structural identity on rotation.
+///
+/// Stacked, the photo gets as much of the height as it can use, since seeing it is the
+/// point. While editing, that's the height the photo needs to fill the width, between
+/// a floor (room for its overlays; a panorama doesn't shrink to a strip) and a ceiling
+/// that keeps a few sliders in view: a portrait photo grows to the ceiling, and a
+/// landscape one fills the width with room to spare, which goes to the panel. Crop and
+/// Retouch take only the height their tools need, and the photo the rest.
 private struct CompactEditorLayout: Layout {
+    enum ToolMode { case none, crop, corners, retouch }
+
     let isLandscape: Bool
-    let photoFraction: CGFloat
+    let roomy: Bool
+    let toolMode: ToolMode
+    /// The photo's width over height at Fit, when known (`EditorModel.canvasAspect`).
+    let photoAspect: Double?
+    /// Space the canvas keeps around the photo (Crop's inset for its corner handles).
+    let photoInset: CGFloat
     let panelWidth: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    /// The re-decode progress line under the photo.
+    private static let progressLine: CGFloat = 2
+
+    /// The tools' height for the open tool. It only grows while the tool stays open, so
+    /// the photo doesn't jump as controls come and go (a selected spot's settings, Crop's
+    /// straighten badge); what doesn't fit scrolls. A new width or photo shape (Rotate)
+    /// starts it over.
+    struct Cache {
+        var mode: ToolMode = .none
+        var width: CGFloat = 0
+        var photoAspect: Double?
+        var toolsHeight: CGFloat = 0
+    }
+
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+    // Keep the tools' height when the subviews update; the default would start over.
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {}
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         guard subviews.count == 3 else { return }
         let topBar = subviews[0]
         let photo = subviews[1]
@@ -511,8 +561,25 @@ private struct CompactEditorLayout: Layout {
             )
         } else {
             let topH = min(topBar.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height, bounds.height)
-            let photoH = min(bounds.height * photoFraction + 2, max(bounds.height - topH, 0))
-            let toolsH = max(bounds.height - topH - photoH, 0)
+            let available = max(bounds.height - topH, 0)
+            let photoH: CGFloat
+            if toolMode == .none {
+                cache.mode = .none
+                photoH = editingPhotoHeight(in: bounds, available: available)
+            } else {
+                if cache.mode != toolMode || cache.width != bounds.width || cache.photoAspect != photoAspect {
+                    cache = Cache(mode: toolMode, width: bounds.width, photoAspect: photoAspect)
+                }
+                // At most the share the tools had before they fit their contents, or
+                // more where the photo fills the width with height to spare (Crop's
+                // sliders on an iPhone, with a landscape photo).
+                let share = max(available - bounds.height * (roomy ? 0.6 : 0.55) - Self.progressLine, 0)
+                let limit = max(share, available - (neededPhotoHeight(width: bounds.width) ?? available))
+                let needed = tools.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+                cache.toolsHeight = max(cache.toolsHeight, min(needed, limit))
+                photoH = max(available - cache.toolsHeight, 0)
+            }
+            let toolsH = max(available - photoH, 0)
 
             topBar.place(
                 at: CGPoint(x: bounds.minX, y: bounds.minY),
@@ -527,6 +594,24 @@ private struct CompactEditorLayout: Layout {
                 proposal: ProposedViewSize(width: bounds.width, height: toolsH)
             )
         }
+    }
+
+    /// The photo's height while the panel shows sliders: what it needs to fill the
+    /// width, kept between the floor and the ceiling.
+    private func editingPhotoHeight(in bounds: CGRect, available: CGFloat) -> CGFloat {
+        // The panel keeps the tab picker, the bottom bar and two or three sliders.
+        let minPanel: CGFloat = roomy ? 380 : 300
+        let floor = min(bounds.height * 0.3, available)
+        let ceiling = max(min(bounds.height * (roomy ? 0.6 : 0.5), available - minPanel), floor)
+        let needed = neededPhotoHeight(width: bounds.width) ?? bounds.height * (roomy ? 0.5 : 0.42) + Self.progressLine
+        return min(max(needed, floor), ceiling)
+    }
+
+    /// The height the photo needs to fill the width, with the canvas's inset and the
+    /// progress line; nil while its shape isn't known.
+    private func neededPhotoHeight(width: CGFloat) -> CGFloat? {
+        guard let photoAspect, photoAspect > 0 else { return nil }
+        return max(width - photoInset, 0) / photoAspect + photoInset + Self.progressLine
     }
 }
 #endif
@@ -655,8 +740,14 @@ struct WorkspaceEditorView: View {
     @State private var showInspector = true
     @State private var showHistory = false
     /// The filmstrip can be hidden to give the photo its width (an 11-inch iPad in
-    /// landscape). Remembered across photos and launches.
-    @AppStorage("editor.showsFilmstrip") private var showsFilmstrip = true
+    /// landscape). Remembered across photos and launches; the Mac's View menu has it too.
+    @AppStorage(Self.showsFilmstripKey) private var showsFilmstrip = true
+    static let showsFilmstripKey = "editor.showsFilmstrip"
+    #if os(macOS)
+    private static let filmstripShortcut = " (⌥⌘F)"
+    #else
+    private static let filmstripShortcut = ""
+    #endif
 
     var body: some View {
         Group {
@@ -724,7 +815,8 @@ struct WorkspaceEditorView: View {
 
     private var photoColumn: some View {
         VStack(spacing: 0) {
-            PhotoCanvas(model: model)
+            // The inspector has the histogram.
+            PhotoCanvas(model: model, showsHistogram: false)
             if !model.fullScreen {
                 ProgressLine(active: model.isRedecoding || model.phase == .decoding || model.isOpening)
                 viewBar
@@ -755,7 +847,7 @@ struct WorkspaceEditorView: View {
                 }
                 .toggleStyle(.button)
                 .fixedSize()
-                .help(showsFilmstrip ? "Hide the filmstrip, for a bigger photo" : "Show the filmstrip")
+                .help(showsFilmstrip ? "Hide the filmstrip, for a bigger photo\(Self.filmstripShortcut)" : "Show the filmstrip\(Self.filmstripShortcut)")
                 .accessibilityLabel(showsFilmstrip ? "Hide filmstrip" : "Show filmstrip")
                 .accessibilityIdentifier("view.filmstrip")
             }
@@ -954,7 +1046,7 @@ struct WorkspaceEditorView: View {
                 .help("Save or share a copy (⌘E)")
                 .accessibilityIdentifier("toolbar.export")
             Button(showInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing") { showInspector.toggle() }
-                .help(showInspector ? "Hide the editing panel" : "Show the editing panel")
+                .help(showInspector ? "Hide the editing panel (⌃⌘I)" : "Show the editing panel (⌃⌘I)")
         }
     }
 }
@@ -986,7 +1078,7 @@ struct EditorInspector: View {
                     // CropTools scrolls its own controls and keeps Reset and Done in view.
                     CropTools(model: model) { model.isCropping = false }
                 } else {
-                    RetouchTools(model: model) { model.isRetouching = false }
+                    RetouchTools(model: model, pinsFooterToBottom: true) { model.isRetouching = false }
                 }
             }
             .padding([.horizontal, .bottom])

@@ -66,7 +66,7 @@ final class EditorModel: Identifiable {
     }
 
     private(set) var session: EditingSession?
-    private(set) var info: SourceInfo?
+    private(set) var info: SourceInfo? { didSet { refreshCanvasAspect() } }
     private(set) var filename: String = ""
     private(set) var phase: Phase = .opening("Opening…")
     private(set) var isRedecoding = false
@@ -101,6 +101,7 @@ final class EditorModel: Identifiable {
                 computeMissingAIMasks()
                 computeMissingInpaints()
             }
+            refreshCanvasAspect()
             render()
         }
     }
@@ -256,6 +257,7 @@ final class EditorModel: Identifiable {
             if isCropping { fullScreen = false; isPickingTone = false }
             if isCropping != oldValue { keepZoomIfSameFrame() }
             if !isCropping { editingCorners = false; choseFreeCrop = false; isDrawingLevelLine = false }
+            refreshCanvasAspect()
             render()
         }
     }
@@ -313,7 +315,7 @@ final class EditorModel: Identifiable {
     private var presetBase: Recipe?
     var presetAmount = 1.0
 
-    private(set) var base: DecodedImage?
+    private(set) var base: DecodedImage? { didSet { refreshCanvasAspect() } }
     private var baseRawStage: RawStageParams?
     private var placeholder: CIImage?
     /// The library's rendition of the photo, fetched while the original loads.
@@ -336,6 +338,7 @@ final class EditorModel: Identifiable {
         self.asset = asset
         self.id = asset.id
         renderer.onFrame = { [weak self] in self?.frameDrawn($0) }
+        refreshCanvasAspect()
         #if os(iOS)
         memoryWarningObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
@@ -1717,7 +1720,13 @@ final class EditorModel: Identifiable {
         if isCropping, !editingCorners, displayedImageSize.height > 0 {
             return displayedImageSize.width / displayedImageSize.height
         }
-        guard let size = base?.size, size.height > 0 else { return 3 / 2 }
+        return uncroppedFrameAspect ?? 3 / 2
+    }
+
+    /// Aspect ratio of the perspective-corrected, stretched, uncropped frame, measured
+    /// from the decoded photo; nil before it's decoded.
+    private var uncroppedFrameAspect: Double? {
+        guard let size = base?.size, size.height > 0 else { return nil }
         if changesFrameShape {
             var uncropped = recipe
             if case .crop(var g)? = uncropped[.crop] {
@@ -1728,6 +1737,54 @@ final class EditorModel: Identifiable {
             if frame.width.isFinite, frame.height.isFinite, frame.height > 0 { return frame.width / frame.height }
         }
         return size.width / size.height
+    }
+
+    // MARK: Canvas shape
+
+    /// The shape of what the photo area shows at Fit (width over height), so the
+    /// stacked editor (the iPhone, the iPad in portrait) can give the photo the height
+    /// it can use: the uncropped frame while cropping, otherwise the cropped photo.
+    /// Borders are left out, so dragging the border slider doesn't move the layout.
+    /// Before the photo opens, the library's size for it; nil when nothing says.
+    private(set) var canvasAspect: Double?
+
+    /// What `canvasAspect` depends on. It's worked out again only when these change,
+    /// not on every slider step.
+    private struct CanvasShapeInputs: Equatable {
+        var cropping: Bool
+        /// The whole crop when not cropping; only the quarter turns while cropping.
+        var crop: CropGeometry
+        var corners: PerspectiveQuad?
+        var stretch: [Double]
+        var native: CGSize?
+        var decoded: CGSize?
+    }
+    @ObservationIgnored private var canvasShapeInputs: CanvasShapeInputs?
+
+    private func refreshCanvasAspect() {
+        var crop = self.crop
+        if isCropping { crop = CropGeometry(quarterTurns: crop.quarterTurns) }
+        let inputs = CanvasShapeInputs(
+            cropping: isCropping,
+            crop: crop,
+            corners: perspectiveCorners,
+            stretch: [recipe.scalar(.perspectiveStretchHorizontal) ?? 0, recipe.scalar(.perspectiveStretchVertical) ?? 0],
+            native: info?.nativeSize,
+            decoded: base?.size
+        )
+        guard inputs != canvasShapeInputs else { return }
+        canvasShapeInputs = inputs
+        let aspect: Double?
+        if isCropping {
+            aspect = uncroppedFrameAspect
+        } else if let size = savedImageFullSize, size.height > 0 {
+            aspect = size.width / size.height
+        } else if asset.pixelWidth > 0, asset.pixelHeight > 0 {
+            aspect = Double(asset.pixelWidth) / Double(asset.pixelHeight)
+        } else {
+            aspect = nil
+        }
+        if aspect != canvasAspect { canvasAspect = aspect }
     }
 
     // MARK: Auto straighten

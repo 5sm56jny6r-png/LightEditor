@@ -51,6 +51,9 @@ extension MetalPreview: UIViewRepresentable {
 struct PhotoCanvas: View {
     @Bindable var model: EditorModel
     var showOverlays = true
+    /// The histogram on the photo, where no inspector shows one (the stacked editor).
+    /// The camera and decoder are under the title everywhere, so they never cover it.
+    var showsHistogram = true
     @Environment(\.displayScale) private var displayScale
     @Environment(\.interfaceTheme) private var interfaceTheme
     @AppStorage(CanvasBackground.defaultsKey) private var storedBackground: String?
@@ -260,19 +263,9 @@ struct PhotoCanvas: View {
         return frame.minX + position.x * frame.width > size.width - 140 && frame.minY + position.y * frame.height < 95
     }
 
-    /// The Mac shows the histogram in the inspector and the camera and decoder under the
-    /// window's title, so the photo keeps them only in full screen, where neither shows.
-    private var showsInfoOverlays: Bool {
-        #if os(macOS)
-        model.fullScreen
-        #else
-        true
-        #endif
-    }
-
     private func overlays(in size: CGSize) -> some View {
         ZStack {
-            if showsInfoOverlays {
+            if showsHistogram {
                 HistogramView(histogram: model.histogram)
                     .frame(width: 96, height: 48)
                     .padding(6)
@@ -307,19 +300,6 @@ struct PhotoCanvas: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(10)
                     .padding(.trailing, Theme.minTouch + 8)
-            } else if !model.badge.isEmpty && showsInfoOverlays {
-                Text(model.badge)
-                    .font(.caption2.weight(.medium))
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.black.opacity(0.5), in: Capsule())
-                    .foregroundStyle(Theme.textPrimary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding(10)
-                    .padding(.trailing, Theme.minTouch + 20)
-                    .accessibilityIdentifier("decoderBadge")
             }
 
             // Tap for the split before/after; press and hold to see the whole photo before.

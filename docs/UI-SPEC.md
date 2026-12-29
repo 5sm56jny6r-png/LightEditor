@@ -76,8 +76,8 @@ Every editing slider and color wheel behaves the same way:
 
 From top to bottom:
 
-1. **Top bar.** Back ("Library", dropping to a chevron when space is tight) on the left; the filename in the middle, or the re-decode status while one is running; Undo, Redo and the More menu on the right.
-2. **Photo** (about 40% of the height). Overlays: a histogram (top right), the camera and decoder badge "A7R V · RAW 9" (bottom left), and the compare toggle (bottom right).
+1. **Top bar.** Back ("Library", dropping to a chevron when space is tight) on the left; the filename in the middle with the camera and decoder ("A7R V · RAW 9") under it (left out at accessibility text sizes), or the re-decode status while one is running; Undo, Redo and the More menu on the right.
+2. **Photo.** Seeing the photo is the point, so it gets the height it can use: what it needs to fill the width, at least 30% of the height and at most 50%, leaving the panel at least 300 pt. A landscape photo fills the width with no empty band above or below, and the panel gets the rest; a portrait photo grows to the ceiling. Overlays: a histogram (top right) and the compare toggle (bottom right). Crop and Retouch take only the height their tools need, up to the bottom 45%, and the photo gets the rest. Their tools may grow while open (a selected spot's settings) but don't shrink back until the tool closes, so the photo doesn't jump under the finger.
 3. **Progress line.** 2 pt, visible only during a re-decode.
 4. **Tab picker:** Presets · Light · Color · Effects · Detail · Masks · Finish. Presets come first because they set the sliders in the other tabs, which stay adjustable afterwards (imported .cube LUTs set the Film LUT and its amount instead). The tabs and their sections follow Lightroom's order, which is also roughly the order edits are applied in (see "Grade order" in DESIGN.md). Tab order doesn't change the result: the pipeline order is fixed, whichever control was touched first. The editor opens on Light. Where the names don't fit (the iPhone, and the iPad and Mac inspector) it shows icons, with the current tab's name underneath.
 5. **Tab content:**
@@ -141,7 +141,7 @@ From top to bottom:
 - for Remove, the engine for new removals: "LaMa + diffusion" (the default when the build includes it), "LaMa · full resolution" or "LaMa · fast";
 - for a diffusion spot, **Try another** for a different variation;
 - the selected spot's type, engine (changing it refills the spot), status ("Filling from the full-resolution original…" while AI runs, then what filled it) and Delete;
-- Show spots, a spot count, Clear all and Done, pinned at the bottom. When the controls above don't fit (iPhone SE, a short Mac window), they scroll and the pinned row stays put.
+- Show spots, a spot count, Clear all and Done, pinned at the bottom of the tools (of the inspector on the iPad and Mac, like Crop's Reset · Rotate · Done). When the controls above don't fit (iPhone SE, a short Mac window), they scroll and the pinned row stays put.
 
 On the photo (cropped, as in the tabs):
 - paint to add a spot, or tap a spot to select it;
@@ -161,9 +161,9 @@ The photo shows the turned, corrected, straightened frame with the crop rectangl
 ## iPhone — Editor (landscape)
 
 - Turning the iPhone to landscape left or landscape right (not upside down) switches the compact editor to a side-by-side layout while keeping the same view tree, Metal canvas, scroll position, active tab, undo history, open color wheel, crop/retouch mode and sheets intact without re-decoding the RAW.
-- **Leading side:** the photo as large as possible (`PhotoCanvas` and the 2 pt re-decode progress line), bleeding the active canvas background (resolved from the interface theme unless explicitly chosen) into the leading, top and bottom safe areas so the Dynamic Island and home indicator sit cleanly without seams. Overlays (histogram, camera badge, compare toggle, split compare, Crop, Retouch and Masks) stay aligned to the photo frame.
+- **Leading side:** the photo as large as possible (`PhotoCanvas` and the 2 pt re-decode progress line), bleeding the active canvas background (resolved from the interface theme unless explicitly chosen) into the leading, top and bottom safe areas so the Dynamic Island and home indicator sit cleanly without seams. Overlays (histogram, compare toggle, split compare, Crop, Retouch and Masks) stay aligned to the photo frame.
 - **Trailing column** (284–320 pt, ~41% of available width, separated by a 1 pt divider):
-  1. **Top bar:** Back (dropping "Library" to a chevron when space is tight), filename or decode status, Undo, Redo and the More menu, bleeding the panel surface into the top and trailing safe areas.
+  1. **Top bar:** Back (dropping "Library" to a chevron when space is tight), filename (with the camera and decoder under it) or decode status, Undo, Redo and the More menu, bleeding the panel surface into the top and trailing safe areas.
   2. **Tab picker** (icon segmented control with the current tab's name below) and scrolling **panel content** (or **Crop** / **Retouch** tools when active). In compact height, the HSL mixer falls back to short labels (`Hue` · `Sat` · `Lum`), Presets use 2 columns, and an open color wheel caps at 152 pt so the full wheel fits on iPhone SE without clipping.
   3. **Bottom bar:** Copy edits · Crop · Retouch · Export (accent), adapting labels/icons via `ViewThatFits` so every control keeps ≥ 44 pt touch targets without clipping or overflow even with Bold Text, Button Shapes or AX5 text sizes, bleeding into the bottom and trailing safe areas.
 - **Full screen:** tapping the photo hides the chrome, status bar and home indicator and shows the photo edge to edge across both safe areas.
@@ -171,7 +171,7 @@ The photo shows the turned, corrected, straightened frame with the crop rectangl
 
 ## iPad in portrait
 
-The side-by-side workspace (filmstrip, photo with view bar, inspector) needs about 1100 pt, more than any iPad has in portrait. Below that width, including narrow Split View, the iPad uses the stacked editor: the photo takes the top half, and the tab picker, panel and bottom bar sit below, at most 680 pt wide and centered. Landscape keeps the workspace.
+The side-by-side workspace (filmstrip, photo with view bar, inspector) needs about 1100 pt, more than any iPad has in portrait. Below that width, including narrow Split View, the iPad uses the stacked editor: the photo gets the height it can use, as on the iPhone (up to 60%, leaving the panel at least 380 pt; a landscape photo fills the width), and the tab picker, panel and bottom bar sit below, at most 680 pt wide and centered. Crop and Retouch take only the height their tools need (up to the bottom 40%). Landscape keeps the workspace.
 
 ## iPhone — Library and bulk paste
 
@@ -196,9 +196,9 @@ The side-by-side workspace (filmstrip, photo with view bar, inspector) needs abo
 
 - **Toolbar:** back to the album, the job tray pill (center), then Copy, Paste, Compare and Export (accent).
 - **Left:** a vertical filmstrip (84 pt tiles), with the current photo outlined in amber. It can be hidden: the view bar's first button (Filmstrip) shows and hides it, and the choice is remembered.
-- **Center:** the photo, fit to the view.
+- **Center:** the photo, fit to the view. The histogram is in the inspector and the camera and decoder are under the title, so neither covers the photo.
 - **View bar** under the photo: Filmstrip · Fit · 100% · Show clipping · Split before/after · Background, then Crop, Retouch and "History · N" on the right. Crop and Retouch are toggles, lit while on. When it gets narrow, the view toggles drop their labels first, then Crop, Retouch and History. Every control is a full touch target.
-- **Right inspector** (about 340 pt): the tab picker, then panel content. Crop and Retouch take it over while they're on (a "Crop" or "Retouch" header, then their tools), so the photo keeps its size; the inspector opens if it was hidden. The mock shows the color wheels, Blending and Balance (now at the end of the Color tab), plus a Film LUT picker and Amount (now in Effects).
+- **Right inspector** (about 340 pt; ⌃⌘I hides and shows it from a keyboard): the tab picker, then panel content. Crop and Retouch take it over while they're on (a "Crop" or "Retouch" header, then their tools), so the photo keeps its size; the inspector opens if it was hidden. The mock shows the color wheels, Blending and Balance (now at the end of the Color tab), plus a Film LUT picker and Amount (now in Effects).
 - **Job tray popover:** lists concurrent jobs, e.g. "Pasting edits to 6 photos · 2 left · 4 of 6 saved", "Re-decoding RAW 9 · IMG_4822", "Saving to Photos · IMG_4823 · waiting for earlier saves". While photos are queued, the pill reads "N photos left" instead of the job count.
 - **Export sheet:** HEIC or JPEG; size as Full or 24/12/6/2 MP (only those smaller than the photo), each row showing pixel dimensions and an estimated file size; a quality slider; "Save to Photos" (a new photo next to the original) and "Render for sharing" (then a share link). Format, size and quality are remembered.
 - **Saved image size** (More menu → "Saved image size…"): the size and quality of the image the edit saves to Photos, which is what Photos, iCloud and sharing use (the original keeps every pixel). "Use the Default" on follows Settings; moving either slider gives the photo its own. Maximum size is a slider from 1 MP to the photo's (cropped) size, whose right end is "Full size"; quality is 40–100%. File Size shows the setting's pixel size with an estimate (from a small sample, within about 20%), and the size of the image saved in Photos now ("Saves when you leave" while there are unsaved changes). "Make … the Default" copies the setting to Settings. The setting pastes as its own group, "Saved image size", off by default, so it can be copied to a batch. Settings has the default under "Saved Image" (the same two sliders, where the size slider's right end, past 100 MP, is "Full size").
@@ -207,10 +207,10 @@ The side-by-side workspace (filmstrip, photo with view bar, inspector) needs abo
 
 - **Window:** the sidebar (libraries, albums, history) shows with the library and folds away when a photo opens, so the photo and the view bar get its width; the toolbar's sidebar button brings it back, and it returns with the library. Down to a 1024 pt wide window, nothing clips.
 - **Toolbar:** one title, the window's own (the filename, with "A7R V · RAW 9" or the re-decode status below it), the preview status and job tray pill in the center only while there's something to show, then Undo, Redo, Copy Edits, Paste Edits, Before / After, Export (icon and label) and Hide/Show Inspector. Each has a tooltip naming its shortcut, and a disabled one says why ("Paste edits: copy a photo's edits first"). Undo and Redo name their step, both in the tooltip and in the Edit menu ("Undo Exposure").
-- **Left:** the vertical filmstrip; **center:** the photo with the view bar below (see iPad). The view bar's controls have tooltips too, naming their keys where they have one: "Show clipped highlights in red and shadows in blue (J)".
-- The on-photo histogram and camera badge show only in full screen (F). Otherwise they're already in the inspector and the title, and would only cover the photo.
+- **Center:** the photo with the view bar below (see iPad); **bottom:** the filmstrip (88 pt). View ▸ Show Filmstrip (⌥⌘F) or the view bar's first button hides it, for a taller photo, and the choice is remembered; Hide Inspector (⌃⌘I) gives the photo the inspector's width. The view bar's controls have tooltips too, naming their keys where they have one: "Show clipped highlights in red and shadows in blue (J)".
+- No histogram or camera badge on the photo: they're in the inspector and the title, and would only cover it.
 - **Inspector:** a tab strip with each tab's icon and name (Presets, Light, Color, Effects, Detail, Masks, Finish), with tooltips naming ⌘1–⌘7, then the active tab's panel.
-- **Menus:** Edit has Undo and Redo with their steps. View has the seven tabs (⌘1–⌘7). Photo has Copy Edits, Paste Edits…, Match Previous, Rotate, Crop, Retouch, then toggles with check marks for Before / After, Before / After Split, Show Clipping and Full Screen, plus Fit / 100%, Previous / Next Photo and Export….
+- **Menus:** Edit has Undo and Redo with their steps. View has Show Filmstrip (⌥⌘F), Show / Hide Inspector (⌃⌘I) and the seven tabs (⌘1–⌘7). Photo has Copy Edits, Paste Edits…, Match Previous, Rotate, Crop, Retouch, then toggles with check marks for Before / After, Before / After Split, Show Clipping and Full Screen, plus Fit / 100%, Previous / Next Photo and Export….
 
 | Action | Shortcut |
 | --- | --- |
@@ -224,6 +224,8 @@ The side-by-side workspace (filmstrip, photo with view bar, inspector) needs abo
 | Fit / 100% | Z |
 | Show clipping | J |
 | Full screen | F |
+| Show / hide filmstrip | ⌥⌘F |
+| Show / hide inspector | ⌃⌘I |
 | Export | ⌘E |
 
 - **Layout:** fluid. The window resizes, and the inspector stays at 320–360 pt.
