@@ -93,6 +93,12 @@ struct LibraryView: View {
         return [GridItem(.adaptive(minimum: 150), spacing: 2)]
     }
 
+    /// The size to fetch tiles at: a third of an iPhone's width, or up to twice the
+    /// adaptive columns' 150 pt minimum on iPad and Mac, where 140 pt came out soft.
+    private var thumbnailSide: CGFloat {
+        sizeClass == .compact && !isCompactHeight ? 140 : 240
+    }
+
     private var isCompactHeight: Bool {
         #if os(iOS)
         verticalSizeClass == .compact
@@ -214,7 +220,7 @@ struct LibraryView: View {
         } label: {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
-                .overlay { AssetThumbnail(app: app, asset: asset, side: 140) }
+                .overlay { AssetThumbnail(app: app, asset: asset, side: thumbnailSide) }
                 .clipped()
                 .contentShape(Rectangle())
                 .overlay(alignment: .bottomTrailing) {

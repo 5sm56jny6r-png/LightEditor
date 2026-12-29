@@ -904,7 +904,11 @@ struct EditorInspector: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Icons fit six tabs in the inspector's width; the panel headers name them.
+            #if os(macOS)
+            InspectorTabStrip(selection: $model.tab)
+                .padding([.horizontal, .top])
+            #else
+            // Icons fit seven tabs in the inspector's width; the name below says which is open.
             Picker("Tab", selection: $model.tab) {
                 ForEach(EditorModel.Tab.allCases) { tab in
                     Image(systemName: tab.systemImage).accessibilityLabel(tab.title).tag(tab)
@@ -917,6 +921,7 @@ struct EditorInspector: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.top, 4)
+            #endif
             #if os(macOS)
             HistogramView(histogram: model.histogram)
                 .frame(height: 70)
@@ -949,6 +954,46 @@ struct EditorInspector: View {
         .background(Theme.panel)
     }
 }
+
+#if os(macOS)
+/// The Mac inspector's tabs, each with its icon and name, so every tab says what it
+/// is without clicking through them (⌘1 to ⌘7 pick them from the keyboard).
+struct InspectorTabStrip: View {
+    @Binding var selection: EditorModel.Tab
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(EditorModel.Tab.allCases.enumerated()), id: \.element) { index, tab in
+                let selected = tab == selection
+                Button { selection = tab } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: tab.systemImage)
+                            .font(.system(size: 14, weight: selected ? .semibold : .regular))
+                            .frame(height: 16)
+                        Text(tab.title)
+                            .font(.caption2.weight(selected ? .semibold : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .foregroundStyle(selected ? Theme.accent : Theme.textSecondary)
+                    .background(selected ? Theme.panelRaised : .clear, in: RoundedRectangle(cornerRadius: 7))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("\(tab.title) (⌘\(index + 1))")
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("tab.\(tab.rawValue)")
+            }
+        }
+        .padding(3)
+        .background(Theme.controlWell, in: RoundedRectangle(cornerRadius: 9))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("editor.tabs")
+    }
+}
+#endif
 
 /// Shown when a photo opened in safe mode because a previous launch quit unexpectedly
 /// while it was open. Lets the user restore or discard the edits without touching the

@@ -35,8 +35,7 @@ This spec comes from the mocks at https://claude.ai/artifact/RWe7rQCDhk5K45MKNW6
 - **Open a photo:** show the embedded preview instantly, then swap in the RAW 9 render when it's decoded.
 - **Open failure:** if the original still can't be opened after refetching and PhotoKit's image-data fallback, hide the preview and overlays behind a clean `"Couldn't open photo"` message with an amber **Try Again** button that clears cached copies and retries.
 - **Unreadable saved edit:** if a photo's stored LightEditor edit can't be decoded (damaged data or a newer format), open the original and show an inline warning notice explaining that leaving keeps the saved edit while new edits replace it.
-- **Job tray:** a pill in the toolbar showing a spinner and job count. Tapping it opens a popover listing each job with a label, progress bar and cancel.
-  - **Open question:** is the pill always visible, or only while jobs run? The current mock shows "No jobs running" on the Mac.
+- **Job tray:** a pill in the toolbar showing a spinner and job count, only while jobs run (an empty "No jobs running" pill was noise in the toolbar). Tapping it opens a popover listing each job with a label, progress bar and cancel.
 - **RAW-stage changes** (Detail tab): the status reads "Re-decoding RAW 9", a thin progress line runs under the photo, and the old render stays on screen until the new one is ready.
 - **Compare:** a toggle shows the original with a "Before" badge. On Mac, the `\` key does the same (Lightroom convention).
 - **Copy edits:** shows a brief toast, "Edits copied · Paste on any photo".
@@ -142,7 +141,7 @@ From top to bottom:
 - for Remove, the engine for new removals: "LaMa + diffusion" (the default when the build includes it), "LaMa · full resolution" or "LaMa · fast";
 - for a diffusion spot, **Try another** for a different variation;
 - the selected spot's type, engine (changing it refills the spot), status ("Filling from the full-resolution original…" while AI runs, then what filled it) and Delete;
-- Show spots, a spot count, Clear all and Done.
+- Show spots, a spot count, Clear all and Done, pinned at the bottom. When the controls above don't fit (iPhone SE, a short Mac window), they scroll and the pinned row stays put.
 
 On the photo (cropped, as in the tabs):
 - paint to add a spot, or tap a spot to select it;
@@ -156,7 +155,7 @@ On the photo (cropped, as in the tabs):
 - **Four corners** ("On" when set) with "Set Corners…" / "Edit Corners…": the photo switches to how it was shot, turned the right way up (no perspective, straighten or crop), with four handles joined by an amber outline, a grid that follows the shape's perspective, and the outside dimmed. Drag the corners onto something that should be rectangular; a handle can't fold the shape over itself. "Apply" goes back to the crop tool with the shape made rectangular (its size follows the shape's sides); "Remove Corners" turns it off. The keystone sliders, straighten and crop then apply on top;
 - Reset, **Rotate** and Done. Rotate turns the photo a quarter turn counter-clockwise on each tap; the crop box, aspect (Original stays Original), straighten, perspective and four corners turn with it, so nothing jumps. It's one undo step, and Reset undoes the turn with the rest of the crop. On the Mac, Photo ▸ Rotate Counterclockwise (⌘R) and Rotate Clockwise (⌥⌘R) work from any tab.
 
-The photo shows the turned, corrected, straightened frame with the crop rectangle, corner handles, a fine square grid and the thirds, and the area outside the crop is dimmed.
+The photo shows the turned, corrected, straightened frame with the crop rectangle, corner handles, a fine square grid and the thirds, and the area outside the crop is dimmed. In Crop the photo is inset by half a touch target, so a corner handle is never against the edge of the screen or window. Each aspect chip and the swap button is a full touch target tall.
 
 ## iPhone — Editor (landscape)
 
@@ -197,7 +196,7 @@ The side-by-side workspace (filmstrip, photo with view bar, inspector) needs abo
 - **Toolbar:** back to the album, the job tray pill (center), then Copy, Paste, Compare and Export (accent).
 - **Left:** a vertical filmstrip (84 pt tiles), with the current photo outlined in amber.
 - **Center:** the photo, fit to the view.
-- **View bar** under the photo: Fit · 100% · Show clipping · Split before/after · Background, plus "History · N steps" on the right.
+- **View bar** under the photo: Fit · 100% · Show clipping · Split before/after · Background, then Crop, Retouch and "History · N" on the right. When it gets narrow, the view toggles drop their labels first, then Crop, Retouch and History. Every control is a full touch target.
 - **Right inspector** (about 340 pt): the tab picker, then panel content. The mock shows the color wheels, Blending and Balance (now at the end of the Color tab), plus a Film LUT picker and Amount (now in Effects).
 - **Job tray popover:** lists concurrent jobs, e.g. "Pasting edits to 6 photos · 2 left · 4 of 6 saved", "Re-decoding RAW 9 · IMG_4822", "Saving to Photos · IMG_4823 · waiting for earlier saves". While photos are queued, the pill reads "N photos left" instead of the job count.
 - **Export sheet:** HEIC or JPEG; size as Full or 24/12/6/2 MP (only those smaller than the photo), each row showing pixel dimensions and an estimated file size; a quality slider; "Save to Photos" (a new photo next to the original) and "Render for sharing" (then a share link). Format, size and quality are remembered.
@@ -205,14 +204,12 @@ The side-by-side workspace (filmstrip, photo with view bar, inspector) needs abo
 
 ## Mac — Editor
 
-- **Toolbar:** sidebar toggle, the filename plus "A7R V · RAW 9", the job tray pill (center), then Copy, Paste, Compare and Export.
-- **Sidebar:**
-  - Library: All Photos, Recently edited, Favorites.
-  - Albums.
-  - History: a list of steps, newest first, with the current step highlighted. Clicking a step jumps to it, and a Snapshot button saves the current state.
-- **Center:** the photo, with a horizontal filmstrip below it (72 pt tiles).
-- **Inspector:** the tab picker, histogram, sliders for the active tab, and a Presets section with "Import .cube or XMP…".
-- **Keyboard shortcuts** (proposed):
+- **Window:** the sidebar (libraries, albums, history) shows with the library and folds away when a photo opens, so the photo and the view bar get its width; the toolbar's sidebar button brings it back, and it returns with the library. Down to a 1024 pt wide window, nothing clips.
+- **Toolbar:** one title (the filename with "A7R V · RAW 9" below it; the window's own title is removed), the job tray pill (center, only while jobs run), then Undo, Redo, Copy Edits, Paste Edits, Before / After, Export (icon and label) and Hide/Show Inspector. Each has a tooltip naming its shortcut, and a disabled one says why ("Paste edits: copy a photo's edits first"). Undo and Redo name their step, both in the tooltip and in the Edit menu ("Undo Exposure").
+- **Left:** the vertical filmstrip; **center:** the photo with the view bar below (see iPad). The view bar's controls have tooltips too, naming their keys where they have one: "Show clipped highlights in red and shadows in blue (J)".
+- The on-photo histogram and camera badge show only in full screen (F). Otherwise they're already in the inspector and the title, and would only cover the photo.
+- **Inspector:** a tab strip with each tab's icon and name (Presets, Light, Color, Effects, Detail, Masks, Finish), with tooltips naming ⌘1–⌘7, then the active tab's panel.
+- **Menus:** Edit has Undo and Redo with their steps. View has the seven tabs (⌘1–⌘7). Photo has Copy Edits, Paste Edits…, Match Previous, Rotate, Crop, Retouch, then toggles with check marks for Before / After, Before / After Split, Show Clipping and Full Screen, plus Fit / 100%, Previous / Next Photo and Export….
 
 | Action | Shortcut |
 | --- | --- |
@@ -220,11 +217,15 @@ The side-by-side workspace (filmstrip, photo with view bar, inspector) needs abo
 | Paste edits | ⇧⌘V |
 | Before/after | `\` |
 | Undo / redo | ⌘Z / ⇧⌘Z |
+| Tabs | ⌘1 … ⌘7 |
+| Rotate counterclockwise / clockwise | ⌘R / ⌥⌘R |
 | Previous / next photo | ← / → |
 | Fit / 100% | Z |
+| Show clipping | J |
+| Full screen | F |
 | Export | ⌘E |
 
-- **Layout:** fluid. The window resizes, and the inspector stays at a fixed width.
+- **Layout:** fluid. The window resizes, and the inspector stays at 320–360 pt.
 
 ## Not in D0
 
@@ -249,7 +250,7 @@ The side-by-side workspace (filmstrip, photo with view bar, inspector) needs abo
 
 ## Folders in Files (M5)
 
-- **Library picker** (iPhone: the album menu; iPad and Mac: the sidebar): **Photos** with its albums, then **Folders**, listing each added folder by name with its location ("iCloud Drive", "On My iPhone", "SD Card", a share's name), then "Add Folder…". A folder's albums are All Photos, RAW, Recently Edited and its subfolders.
+- **Library picker** (iPhone and iPad: the album's name in the top bar, which opens a menu; Mac: the sidebar). Switching album ends Select mode. **Photos** with its albums, then **Folders**, listing each added folder by name with its location ("iCloud Drive", "On My iPhone", "SD Card", a share's name), then "Add Folder…". A folder's albums are All Photos, RAW, Recently Edited and its subfolders.
 - A folder that can't be reached (a drive that isn't plugged in) is dimmed with "Not available"; tapping it explains why and offers Locate… and Remove. Swipe or right-click › Remove Folder forgets it, and never deletes anything.
 - Grid tiles that aren't downloaded yet show a small cloud badge. Opening one downloads it as a job ("Downloading DSC01234.ARW").
 - A folder that can't be written (some SD cards and shares) can be browsed and exported from, but leaving an edited photo shows the save's error in the job tray: "… can't be changed, so the edit can't be saved next to the photo."
