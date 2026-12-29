@@ -88,7 +88,8 @@ public enum MaskShape: Codable, Sendable, Hashable {
     /// Full effect at `start`, fading to none at `end`.
     case linear(start: NormalizedPoint, end: NormalizedPoint)
     /// An ellipse: full effect inside, fading out over `feather` (0...1) of the radius.
-    /// Radii are fractions of the image's width and height; `angle` is in degrees.
+    /// Radii are fractions of the image's width and height; `angle` is in degrees,
+    /// positive turning the ellipse clockwise on the photo.
     case radial(center: NormalizedPoint, radiusX: Double, radiusY: Double, angle: Double, feather: Double)
     case brush(strokes: [BrushStroke])
     /// Gamma-encoded luminance between `low` and `high`, softened by `feather`.

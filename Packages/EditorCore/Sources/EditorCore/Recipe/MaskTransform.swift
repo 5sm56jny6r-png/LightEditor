@@ -16,7 +16,8 @@ public struct MaskTransform: Codable, Sendable, Hashable {
     public var center: NormalizedPoint
     public var scaleX: Double
     public var scaleY: Double
-    /// Degrees; positive turns counterclockwise, like the radial gradient's angle.
+    /// Degrees; positive turns counterclockwise. (A radial gradient's angle turns the
+    /// other way.)
     public var angle: Double
 
     /// Scales stay in this range, so a part never flips or vanishes.

@@ -41,6 +41,25 @@ struct FixedAIMasks: AIMaskProvider {
         #expect(maskValue(inverted, x: 150, yFromTop: 50) > 0.95)
     }
 
+    /// The editor draws a radial's outline with `PhotoProjection.ellipsePoint`; a tilted,
+    /// narrow one renders where that outline is, not mirrored across the horizontal.
+    @Test(arguments: [30.0, -50.0])
+    func tiltedRadialRendersInsideItsOutline(angle: Double) {
+        let center = NormalizedPoint(x: 0.5, y: 0.5)
+        let gradient = layer([MaskComponent(shape: .radial(center: center, radiusX: 0.4, radiusY: 0.1, angle: angle, feather: 0.3))])
+        func value(_ x: Double, _ y: Double) -> Float {
+            let p = PhotoProjection.ellipsePoint(x: x, y: y, center: center, radiusX: 0.4, radiusY: 0.1, angle: angle,
+                                                 size: CGSize(width: 200, height: 100))
+            return maskValue(gradient, x: p.x * 200, yFromTop: p.y * 100)
+        }
+        for (x, y) in [(0.6, 0.0), (-0.6, 0.0), (0.0, 0.6), (0.4, 0.4)] {
+            #expect(value(x, y) > 0.95, "inside the outline at (\(x), \(y))")
+        }
+        for (x, y) in [(1.1, 0.0), (-1.1, 0.0), (0.0, 1.2)] {
+            #expect(value(x, y) < 0.05, "outside the outline at (\(x), \(y))")
+        }
+    }
+
     @Test func brushPaintsAlongStrokesAndErases() {
         let stroke = BrushStroke(points: [NormalizedPoint(x: 0.1, y: 0.5), NormalizedPoint(x: 0.9, y: 0.5)], radius: 0.05, feather: 0.2)
         let brush = layer([MaskComponent(shape: .brush(strokes: [stroke]))])

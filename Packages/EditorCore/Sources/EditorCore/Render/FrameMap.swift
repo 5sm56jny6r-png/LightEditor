@@ -121,8 +121,8 @@ public struct FrameMap: Sendable, Equatable {
             guard let start = original(start), let end = original(end) else { return shape }
             return .linear(start: start, end: end)
         case .radial(let center, let radiusX, let radiusY, let angle, let feather):
-            // The ends of the ellipse's own axes on screen (positive angles turn counterclockwise).
-            let radians = -angle * .pi / 180
+            // The ends of the ellipse's own axes on screen (positive angles turn clockwise).
+            let radians = angle * .pi / 180
             let rx = radiusX * shownSize.width, ry = radiusY * shownSize.height
             func offset(_ dx: Double, _ dy: Double) -> NormalizedPoint {
                 NormalizedPoint(x: center.x + dx / shownSize.width, y: center.y + dy / shownSize.height)
@@ -131,7 +131,7 @@ public struct FrameMap: Sendable, Equatable {
                   let y = original(offset(-ry * sin(radians), ry * cos(radians))) else { return shape }
             let ax = CGPoint(x: (x.x - middle.x) * originalSize.width, y: (x.y - middle.y) * originalSize.height)
             let ay = CGPoint(x: (y.x - middle.x) * originalSize.width, y: (y.y - middle.y) * originalSize.height)
-            var turned = -atan2(ax.y, ax.x) * 180 / .pi
+            var turned = atan2(ax.y, ax.x) * 180 / .pi
             // An ellipse looks the same half a turn around; keep to the Angle slider's range.
             if turned > 90 { turned -= 180 } else if turned < -90 { turned += 180 }
             if abs(turned) < 0.05 { turned = 0 }
@@ -250,7 +250,9 @@ public struct PhotoProjection: Sendable, Equatable {
 
     /// A point on a radial gradient's ellipse: `x` and `y` are along its own axes, 1 at its edge.
     public static func ellipsePoint(x: Double, y: Double, center: NormalizedPoint, radiusX: Double, radiusY: Double, angle: Double, size: CGSize) -> NormalizedPoint {
-        let radians = -angle * .pi / 180  // Positive angles turn counterclockwise on screen.
+        // Positive angles turn clockwise on screen, as MaskRenderer draws them (y points
+        // down here and up in Core Image).
+        let radians = angle * .pi / 180
         let dx = x * radiusX * size.width, dy = y * radiusY * size.height
         return NormalizedPoint(x: center.x + (dx * cos(radians) - dy * sin(radians)) / size.width,
                                y: center.y + (dx * sin(radians) + dy * cos(radians)) / size.height)
@@ -268,7 +270,7 @@ public struct PhotoProjection: Sendable, Equatable {
     /// How far a dragged edge handle now is from the center along one of the ellipse's
     /// own axes, as a fraction of the original's width (`horizontal`) or height.
     public func radius(ofHandleAt point: NormalizedPoint, center: NormalizedPoint, angle: Double, horizontal: Bool) -> Double {
-        let radians = -angle * .pi / 180, size = map.originalSize
+        let radians = angle * .pi / 180, size = map.originalSize
         let dx = (point.x - center.x) * size.width, dy = (point.y - center.y) * size.height
         return horizontal ? (dx * cos(radians) + dy * sin(radians)) / size.width : (dx * sin(radians) - dy * cos(radians)) / size.height
     }
