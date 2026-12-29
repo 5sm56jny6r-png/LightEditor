@@ -18,7 +18,8 @@ import SwiftUI
 ///   constrains the iOS root view width for testing narrow layouts (e.g. 320 pt);
 /// - `-OpenWheel <shadows|midtones|highlights|global>` opens that color wheel, and
 ///   `-ScrollTo <view id>` scrolls the panel to a section (`section.grading`);
-/// - `-HideSidebar YES` collapses the sidebar;
+/// - `-HideSidebar YES` collapses the sidebar, and `-WindowSize 1024x700` sizes the Mac
+///   window (in points) to check layouts at smaller sizes than the default;
 /// - `-SnapshotTo <dir>` writes a PNG of the window every two seconds, with the photo
 ///   painted in (window snapshots leave Metal content blank);
 /// - `-WatermarkLogo <file>` imports a logo (an SVG goes through `SVGToPDF`, as
@@ -212,6 +213,20 @@ enum DebugAutomation {
             }
         }
         #if os(macOS)
+        if let size = defaults.string(forKey: "WindowSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+            Task {
+                // The window appears a moment after launch, and SwiftUI restores its saved
+                // frame then, so set the size once it's there and again shortly after.
+                for _ in 0..<8 {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    guard let window = NSApp.windows.first(where: \.isVisible) else { continue }
+                    var frame = window.frame
+                    frame.origin.y += frame.height - size[1]
+                    frame.size = CGSize(width: size[0], height: size[1])
+                    window.setFrame(frame, display: true)
+                }
+            }
+        }
         if defaults.bool(forKey: "HideSidebar") {
             Task {
                 // The split view shows up a moment after launch, and again whenever the

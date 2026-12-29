@@ -165,58 +165,15 @@ iPad mini (A17 Pro) | landscape-L | tab-presets | hit target under 44 pt | crop.
 iPad mini (A17 Pro) | landscape-L | tab-presets | hit target under 44 pt | preset.shotAs (button)
 iPad mini (A17 Pro) | landscape-L | tab-presets | hit target under 44 pt | view.history (button)
 iPad mini (A17 Pro) | landscape-L | tab-presets | hit target under 44 pt | view.retouch (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | aspect.16:9 (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | aspect.1:1 (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | aspect.3:2 (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | aspect.4:3 (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | aspect.5:4 (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | aspect.65:24 XPan (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | aspect.Custom… (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | aspect.Free (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | aspect.Original (button)
-iPad mini (A17 Pro) | portrait-L | crop | hit target under 44 pt | straighten.auto (button)
 iPad mini (A17 Pro) | portrait-L | devices | clipped text | "Simulator on this Mac"
-iPad mini (A17 Pro) | portrait-L | editor | hit target under 44 pt | light.auto (button)
-iPad mini (A17 Pro) | portrait-L | mask-radial | hit region | mask.addPart
-iPad mini (A17 Pro) | portrait-L | mask-radial | hit region | mask.new
-iPad mini (A17 Pro) | portrait-L | mask-radial | hit target under 44 pt | mask.addPart (button)
-iPad mini (A17 Pro) | portrait-L | mask-radial | hit target under 44 pt | mask.new (button)
-iPad mini (A17 Pro) | portrait-L | mask-radial | hit target under 44 pt | mask.part.Radial gradient (button)
-iPad mini (A17 Pro) | portrait-L | mask-radial | hit target under 44 pt | unlabeled (button)
-iPad mini (A17 Pro) | portrait-L | mask-radial-scrolled | hit target under 44 pt | mask.addPart (button)
-iPad mini (A17 Pro) | portrait-L | mask-radial-scrolled | hit target under 44 pt | mask.new (button)
-iPad mini (A17 Pro) | portrait-L | mask-radial-scrolled | hit target under 44 pt | mask.part.Radial gradient (button)
-iPad mini (A17 Pro) | portrait-L | mask-radial-scrolled | hit target under 44 pt | unlabeled (button)
-iPad mini (A17 Pro) | portrait-L | retouch | hit region | retouch.engine
-iPad mini (A17 Pro) | portrait-L | retouch | hit target under 44 pt | retouch.engine (button)
-iPad mini (A17 Pro) | portrait-L | retouch | hit target under 44 pt | unlabeled (button)
-iPad mini (A17 Pro) | portrait-L | settings | clipped text | "Report a Problem"
 iPad mini (A17 Pro) | portrait-L | settings | clipped text | "Source Code on GitHub"
-iPad mini (A17 Pro) | portrait-L | tab-light | hit target under 44 pt | light.auto (button)
-iPad mini (A17 Pro) | portrait-L | tab-light-scrolled | hit target under 44 pt | light.auto (button)
 iPad mini (A17 Pro) | portrait-L | tab-masks | clipped text | "Background"
 iPad mini (A17 Pro) | portrait-L | tab-masks | clipped text | "Depth range"
 iPad mini (A17 Pro) | portrait-L | tab-masks | clipped text | "Linear gradient"
 iPad mini (A17 Pro) | portrait-L | tab-masks | clipped text | "Luminance range"
 iPad mini (A17 Pro) | portrait-L | tab-masks | clipped text | "Radial gradient"
 iPad mini (A17 Pro) | portrait-L | tab-presets | clipped text | "Warm travel"
-iPad mini (A17 Pro) | portrait-L | tab-presets | hit target under 44 pt | preset.shotAs (button)
 iPad mini (A17 Pro) | portrait-L | tab-presets-scrolled | clipped text | "Teal & orange"
-iPad mini (A17 Pro) | portrait-L | tab-presets-scrolled | hit target under 44 pt | preset.shotAs (button)
-iPhone 12 Pro | portrait-shapes-L | crop | hit target under 44 pt | aspect.16:9 (button)
-iPhone 12 Pro | portrait-shapes-L | crop | hit target under 44 pt | aspect.1:1 (button)
-iPhone 12 Pro | portrait-shapes-L | crop | hit target under 44 pt | aspect.3:2 (button)
-iPhone 12 Pro | portrait-shapes-L | crop | hit target under 44 pt | aspect.4:3 (button)
-iPhone 12 Pro | portrait-shapes-L | crop | hit target under 44 pt | aspect.5:4 (button)
-iPhone 12 Pro | portrait-shapes-L | crop | hit target under 44 pt | aspect.Free (button)
-iPhone 12 Pro | portrait-shapes-L | crop | hit target under 44 pt | aspect.Original (button)
-iPhone 12 Pro | portrait-shapes-L | crop | hit target under 44 pt | straighten.auto (button)
-iPhone 12 Pro | portrait-shapes-L | editor | hit target under 44 pt | light.auto (button)
-iPhone 12 Pro | portrait-shapes-L | mask-radial | hit target under 44 pt | mask.addPart (button)
-iPhone 12 Pro | portrait-shapes-L | mask-radial | hit target under 44 pt | mask.new (button)
-iPhone 12 Pro | portrait-shapes-L | mask-radial | hit target under 44 pt | unlabeled (button)
-iPhone 12 Pro | portrait-shapes-L | retouch | hit target under 44 pt | retouch.engine (button)
-iPhone 12 Pro | portrait-shapes-L | retouch | hit target under 44 pt | unlabeled (button)
 iPhone 12 Pro | portrait-shapes-L | tab-masks | clipped text | "Linear gradient"
 iPhone 12 Pro | portrait-shapes-L | tab-masks | clipped text | "Luminance range"
 iPhone 12 Pro | portrait-shapes-L | tab-masks | clipped text | "Radial gradient"
@@ -379,14 +336,10 @@ iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | 
 iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | square.and.arrow.up (image)
 iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | square.split.2x1 (image)
 iPhone SE (3rd generation) | portrait-AX5 | tab-presets | laid out off screen | unlabeled (button)
-iPhone SE (3rd generation) | portrait-L | crop | hit target under 44 pt | straighten.auto (button)
 iPhone SE (3rd generation) | portrait-L | devices | clipped text | "Let nearby devices edit this library"
 iPhone SE (3rd generation) | portrait-L | devices | clipped text | "Nearby"
 iPhone SE (3rd generation) | portrait-L | devices | clipped text | "Simulator on this Mac"
 iPhone SE (3rd generation) | portrait-L | devices | clipped text | "Turn this on on the device with the photos, usually your iPhone. It does the heavy work: RAW decodes, AI and saving to Photos. Devices connect directly over Wi-Fi, without a network or cellular."
-iPhone SE (3rd generation) | portrait-L | editor | hit target under 44 pt | light.auto (button)
-iPhone SE (3rd generation) | portrait-L | library | clipped text | "RAW"
-iPhone SE (3rd generation) | portrait-L | settings | clipped text | "Report a Problem"
 iPhone SE (3rd generation) | portrait-L | settings | clipped text | "Source Code on GitHub"
 iPhone SE (3rd generation) | portrait-L | tab-color-grading | hit target under 44 pt | swatch.aqua (button)
 iPhone SE (3rd generation) | portrait-L | tab-color-grading | hit target under 44 pt | swatch.blue (button)
@@ -404,18 +357,9 @@ iPhone SE (3rd generation) | portrait-L | tab-color-scrolled | hit target under 
 iPhone SE (3rd generation) | portrait-L | tab-color-scrolled | hit target under 44 pt | swatch.purple (button)
 iPhone SE (3rd generation) | portrait-L | tab-color-scrolled | hit target under 44 pt | swatch.red (button)
 iPhone SE (3rd generation) | portrait-L | tab-color-scrolled | hit target under 44 pt | swatch.yellow (button)
-iPhone SE (3rd generation) | portrait-L | tab-light | hit target under 44 pt | light.auto (button)
-iPhone SE (3rd generation) | portrait-L | tab-light-scrolled | hit target under 44 pt | light.auto (button)
 iPhone SE (3rd generation) | portrait-L | tab-masks-scrolled | clipped text | "Linear gradient"
 iPhone SE (3rd generation) | portrait-L | tab-masks-scrolled | clipped text | "Luminance range"
 iPhone SE (3rd generation) | portrait-L | tab-masks-scrolled | clipped text | "Radial gradient"
-iPhone SE (3rd generation) | portrait-L | tab-presets | clipped text | "Original"
-iPhone SE (3rd generation) | portrait-L | tab-presets | clipped text | "Warm travel"
-iPhone SE (3rd generation) | portrait-L | tab-presets | hit target under 44 pt | preset.shotAs (button)
-iPhone SE (3rd generation) | portrait-L | tab-presets-scrolled | clipped text | "Sky: deep blue"
-iPhone SE (3rd generation) | portrait-L | tab-presets-scrolled | clipped text | "Sky: sunset glow"
-iPhone SE (3rd generation) | portrait-L | tab-presets-scrolled | clipped text | "Subject: pop"
-iPhone SE (3rd generation) | portrait-L | tab-presets-scrolled | hit target under 44 pt | preset.shotAs (button)
 iPhone SE (3rd generation) | portrait-L | wheel-open | hit target under 44 pt | swatch.aqua (button)
 iPhone SE (3rd generation) | portrait-L | wheel-open | hit target under 44 pt | swatch.blue (button)
 iPhone SE (3rd generation) | portrait-L | wheel-open | hit target under 44 pt | swatch.green (button)

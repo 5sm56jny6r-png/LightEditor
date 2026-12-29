@@ -7,9 +7,13 @@ struct MacRootView: View {
     @Bindable var app: AppModel
     @FocusedValue(\.editor) private var editor
     @Environment(\.interfaceTheme) private var interfaceTheme
+    /// The sidebar folds away while a photo is open, so the photo and the view bar's
+    /// labels get its width (the filmstrip switches photos), and comes back with the
+    /// library. The toolbar button still shows it in the editor.
+    @State private var columns: NavigationSplitViewVisibility = .all
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(selection: Binding(get: { app.album }, set: { if let album = $0 { app.album = album; app.editing = nil } })) {
                 Section {
                     ForEach(app.albums.filter { if case .user = $0 { false } else { true } }) { album in
@@ -79,6 +83,9 @@ struct MacRootView: View {
         }
         .toolbarBackground(interfaceTheme.panelColor, for: .windowToolbar)
         .toolbarBackgroundVisibility(interfaceTheme == .gray ? .visible : .automatic, for: .windowToolbar)
+        .onChange(of: app.editing == nil, initial: true) { _, inLibrary in
+            withAnimation { columns = inLibrary ? .all : .detailOnly }
+        }
     }
 }
 #endif

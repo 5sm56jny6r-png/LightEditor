@@ -428,6 +428,24 @@ struct AccentButtonStyle: ButtonStyle {
     }
 }
 
+/// A small amber pill for a secondary action beside a header or value (Light's Auto,
+/// Straighten's Auto): compact to look at, but a full Theme.minTouch square to touch.
+struct PillButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(Theme.accentBadgeBackground.opacity(configuration.isPressed ? 0.6 : 1), in: Capsule())
+            .opacity(isEnabled ? 1 : 0.45)
+            // Lays out at the pill's own height, so a header row doesn't grow.
+            .touchTarget(layoutHeight: 26)
+    }
+}
+
 #if os(iOS)
 /// Compact editor chrome button (iPhone/iPad top and bottom bars): borderless normally,
 /// and draws a compact shape inside its 44 pt touch target when Accessibility › Button

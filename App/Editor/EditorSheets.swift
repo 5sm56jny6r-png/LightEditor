@@ -87,8 +87,8 @@ struct CropTools: View {
                                 if let aspect = model.crop.aspect { setAspect(AspectRatio(aspect.height, aspect.width)) }
                             } label: {
                                 Image(systemName: (model.crop.aspect?.value ?? model.frameAspect) < 1 ? "rectangle.landscape.rotate" : "rectangle.portrait.rotate")
-                                    .frame(width: Theme.minTouch, height: 32)
-                                    .touchTarget(layoutHeight: 32)
+                                    .frame(width: Theme.minTouch, height: Theme.minTouch)
+                                    .contentShape(Rectangle())
                             }
                             .disabled(model.crop.aspect == nil)
                             .accessibilityLabel("Swap crop orientation")
@@ -106,8 +106,7 @@ struct CropTools: View {
                                 Label("Auto", systemImage: "level")
                             }
                         }
-                        .themedBorderedButton()
-                        .controlSize(.small)
+                        .buttonStyle(PillButtonStyle())
                         .fixedSize()
                         .disabled(model.isLeveling)
                         .accessibilityHint("Levels the photo from the camera's level, or Apple's horizon detection")
@@ -267,7 +266,10 @@ struct CropTools: View {
                 .frame(minWidth: Theme.minTouch, minHeight: 32)
                 .background(selected ? Theme.accent : Theme.panelRaised, in: Capsule())
                 .foregroundStyle(selected ? Theme.onAccent : Theme.textPrimary)
-                .touchTarget(layoutHeight: 32)
+                // The full 44 pt inside the row: a horizontal scroll view cuts off hit
+                // areas that reach past its bounds, which left the chips 32 pt to tap.
+                .frame(minHeight: Theme.minTouch)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("aspect.\(title)")

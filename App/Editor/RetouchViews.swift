@@ -4,6 +4,8 @@ import SwiftUI
 /// Tools shown while retouching: Remove, Heal or Clone, brush size and the selected spot.
 struct RetouchTools: View {
     @Bindable var model: EditorModel
+    /// How tall the controls may get before they scroll; nil fills the space given.
+    var maxControlsHeight: CGFloat?
     var onDone: () -> Void
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -12,7 +14,21 @@ struct RetouchTools: View {
     /// The engine choice waiting for the diffusion license to be accepted.
     @State private var pendingDiffusion: (() -> Void)?
 
+    /// The controls scroll when the panel is too short for them (the iPhone, especially
+    /// with a spot selected); Show spots, Clear all and Done stay pinned below, always in
+    /// reach, as in Crop.
     var body: some View {
+        PinnedFooterLayout(spacing: 8, maxControlsHeight: maxControlsHeight) {
+            ScrollView { controls }
+                .scrollBounceBehavior(.basedOnSize)
+            footer
+        }
+        .sheet(isPresented: Binding(get: { pendingDiffusion != nil }, set: { if !$0 { pendingDiffusion = nil } })) {
+            DiffusionTermsSheet { pendingDiffusion?() }
+        }
+    }
+
+    private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
             Picker("Tool", selection: $model.retouchKind) {
                 ForEach(RetouchSpot.Kind.allCases) { kind in
@@ -85,7 +101,12 @@ struct RetouchTools: View {
                 }
                 .font(.subheadline)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
+    private var footer: some View {
+        Group {
             let showSpots = Toggle("Show spots", isOn: $model.showSpots)
                 .themedToggleButton()
                 .font(.subheadline)
@@ -110,9 +131,6 @@ struct RetouchTools: View {
                     HStack { clearAll; Spacer(minLength: 8); done }
                 }
             }
-        }
-        .sheet(isPresented: Binding(get: { pendingDiffusion != nil }, set: { if !$0 { pendingDiffusion = nil } })) {
-            DiffusionTermsSheet { pendingDiffusion?() }
         }
     }
 
@@ -163,6 +181,9 @@ struct RetouchTools: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .foregroundStyle(Theme.accent)
+        #else
+        .menuIndicator(.hidden)  // The label draws its own chevrons.
+        .fixedSize()
         #endif
         .accessibilityIdentifier("retouch.engine")
 
@@ -405,5 +426,35 @@ struct RetouchCanvasOverlay: View {
             )
             .accessibilityLabel("Source area")
             .accessibilityIdentifier("retouch.source")
+    }
+}
+
+/// Retouch's panel: the controls (a scroll view) as tall as their content, or as tall as
+/// there's room for (and at most `maxControlsHeight`), with the footer right below them.
+/// One scroll view throughout, rather than `ViewThatFits` swapping one in, so the
+/// controls don't change identity as the panel resizes.
+private struct PinnedFooterLayout: Layout {
+    var spacing: CGFloat
+    var maxControlsHeight: CGFloat?
+
+    private func heights(width: CGFloat?, height: CGFloat?, subviews: Subviews) -> (controls: CGFloat, footer: CGFloat) {
+        let footer = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        var controls = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        if let maxControlsHeight { controls = min(controls, maxControlsHeight) }
+        if let height, height.isFinite { controls = min(controls, max(height - footer - spacing, 0)) }
+        return (controls, footer)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (controls, footer) = heights(width: proposal.width, height: proposal.height, subviews: subviews)
+        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return CGSize(width: width, height: controls + spacing + footer)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (controls, footer) = heights(width: bounds.width, height: bounds.height, subviews: subviews)
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: controls))
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + controls + spacing),
+                          proposal: ProposedViewSize(width: bounds.width, height: footer))
     }
 }

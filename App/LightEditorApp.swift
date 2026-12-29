@@ -176,12 +176,18 @@ struct EditorCommands: Commands {
     let app: AppModel
     @FocusedValue(\.editor) private var editor
 
+    /// One of the focused editor's on/off view settings, for a menu toggle.
+    private func editorFlag(_ flag: ReferenceWritableKeyPath<EditorModel, Bool>) -> Binding<Bool> {
+        Binding(get: { editor?[keyPath: flag] ?? false }, set: { editor?[keyPath: flag] = $0 })
+    }
+
     var body: some Commands {
         CommandGroup(replacing: .undoRedo) {
-            Button("Undo") { editor?.undo() }
+            // Named like other Mac apps' Undo, e.g. "Undo Exposure +0.50".
+            Button(editor?.undoLabel.map { "Undo \($0)" } ?? "Undo") { editor?.undo() }
                 .keyboardShortcut("z")
                 .disabled(!(editor?.canUndo ?? false))
-            Button("Redo") { editor?.redo() }
+            Button(editor?.redoLabel.map { "Redo \($0)" } ?? "Redo") { editor?.redo() }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 .disabled(!(editor?.canRedo ?? false))
         }
@@ -202,8 +208,16 @@ struct EditorCommands: Commands {
                 .keyboardShortcut("r", modifiers: [.command, .option])
                 .disabled(editor?.phase != .ready)
             Divider()
-            Button("Before / After") { editor?.compare.toggle() }
+            Button("Crop") { editor?.isRetouching = false; editor?.isCropping = true }
+                .disabled(editor?.phase != .ready)
+            Button("Retouch") { editor?.isCropping = false; editor?.isRetouching = true }
+                .disabled(editor?.phase != .ready)
+            Divider()
+            // Toggles, so the menu shows a checkmark while each is on.
+            Toggle("Before / After", isOn: editorFlag(\.compare))
                 .keyboardShortcut("\\", modifiers: [])
+                .disabled(editor == nil)
+            Toggle("Before / After Split", isOn: editorFlag(\.splitView))
                 .disabled(editor == nil)
             Button("Fit / 100%") {
                 guard let editor else { return }
@@ -211,10 +225,10 @@ struct EditorCommands: Commands {
             }
             .keyboardShortcut("z", modifiers: [])
             .disabled(editor == nil)
-            Button("Show Clipping") { editor?.showClipping.toggle() }
+            Toggle("Show Clipping", isOn: editorFlag(\.showClipping))
                 .keyboardShortcut("j", modifiers: [])
                 .disabled(editor == nil)
-            Button("Full Screen") { editor?.fullScreen.toggle() }
+            Toggle("Full Screen", isOn: editorFlag(\.fullScreen))
                 .keyboardShortcut("f", modifiers: [])
                 .disabled(editor == nil)
             InterfaceThemePicker()
@@ -232,6 +246,15 @@ struct EditorCommands: Commands {
             Button("Export…") { editor?.showExport = true }
                 .keyboardShortcut("e")
                 .disabled(editor == nil)
+        }
+        // The editor's tabs, ⌘1 to ⌘7 in their order on screen.
+        CommandGroup(after: .sidebar) {
+            Divider()
+            ForEach(Array(EditorModel.Tab.allCases.enumerated()), id: \.element) { index, tab in
+                Button(tab.title) { editor?.tab = tab }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+                    .disabled(editor == nil)
+            }
         }
         // The Mac's Help menu, and the iPad's with a keyboard.
         CommandGroup(replacing: .help) {

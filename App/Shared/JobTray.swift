@@ -9,10 +9,16 @@ struct JobTrayPill: View {
     @Environment(\.interfaceTheme) private var interfaceTheme
     @State private var showingTray = false
 
+    /// Whether the pill shows without `alwaysVisible`: while jobs run, or finished ones
+    /// are left to look at.
+    static func hasJobs(_ jobs: JobCenter) -> Bool {
+        jobs.activeCount > 0 || !jobs.visibleJobs.isEmpty
+    }
+
     var body: some View {
         let count = jobs.activeCount
         let photos = jobs.photosRemaining
-        if count > 0 || alwaysVisible || !jobs.visibleJobs.isEmpty {
+        if alwaysVisible || Self.hasJobs(jobs) {
             Button {
                 showingTray.toggle()
             } label: {

@@ -93,6 +93,12 @@ struct LibraryView: View {
         return [GridItem(.adaptive(minimum: 150), spacing: 2)]
     }
 
+    /// The size to fetch tiles at: a third of an iPhone's width, or up to twice the
+    /// adaptive columns' 150 pt minimum on iPad and Mac, where 140 pt came out soft.
+    private var thumbnailSide: CGFloat {
+        sizeClass == .compact && !isCompactHeight ? 140 : 240
+    }
+
     private var isCompactHeight: Bool {
         #if os(iOS)
         verticalSizeClass == .compact
@@ -127,17 +133,17 @@ struct LibraryView: View {
                 }
             }
             if app.assets.count == 0 {
-                ContentUnavailableView("No photos", systemImage: "photo.on.rectangle", description: Text(app.filesLibrary != nil
-                    ? "Add RAW photos to “\(app.library.displayName)” in the Files app to edit them here."
-                    : "Import RAW photos into \(app.library.displayName) to edit them here."))
-                    .padding(.top, 80)
+                emptyAlbum.padding(.top, 80)
             }
         }
         .background(Theme.ground)
         .navigationTitle(selecting ? (selection.isEmpty ? "Select Photos" : "\(selection.count) Selected") : app.album.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        // The album's name is the album switcher, with a chevron (the Mac has its sidebar).
+        .toolbarTitleMenu { albumMenuContent }
         #endif
+        .onChange(of: app.album) { if selecting { endSelection() } }
         .toolbar { toolbar }
         .sheet(isPresented: $showingDevices) { DevicesSheet(remote: app.remote) }
         .sheet(isPresented: $showingSettings) { SettingsSheet() }
@@ -211,7 +217,7 @@ struct LibraryView: View {
         } label: {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
-                .overlay { AssetThumbnail(app: app, asset: asset, side: 140) }
+                .overlay { AssetThumbnail(app: app, asset: asset, side: thumbnailSide) }
                 .clipped()
                 .contentShape(Rectangle())
                 .overlay(alignment: .bottomTrailing) {
@@ -270,7 +276,6 @@ struct LibraryView: View {
             }
         } else {
             #if os(iOS)
-            ToolbarItem(placement: .topBarLeading) { albumMenu }
             ToolbarItem(placement: .topBarLeading) {
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
                     .accessibilityIdentifier("library.settings")
@@ -298,22 +303,46 @@ struct LibraryView: View {
         }
     }
 
-    private var albumMenu: some View {
-        Menu {
-            Picker("Album", selection: $app.album) {
-                ForEach(app.albums) { album in
-                    Label(album.title, systemImage: album.systemImage).tag(album)
-                }
-            }
-            if app.remoteLibrary == nil {
-                Section("Libraries") {
-                    LibraryChoices(app: app) { addingFolder = true }
-                }
-            }
-        } label: {
-            Label("Albums", systemImage: "rectangle.stack")
+    /// What an empty album says: why it's empty, and how photos get there. Recently
+    /// Edited is empty until a photo is edited, however many RAWs the library has.
+    @ViewBuilder
+    private var emptyAlbum: some View {
+        switch app.album {
+        case .recentlyEdited:
+            ContentUnavailableView("No edited photos yet", systemImage: app.album.systemImage,
+                                   description: Text("Photos you edit in LightEditor show up here."))
+        case .favorites:
+            ContentUnavailableView("No favorites", systemImage: app.album.systemImage,
+                                   description: Text("Photos you mark as favorites in Photos show up here."))
+        case .user(_, let title):
+            ContentUnavailableView("No photos", systemImage: app.album.systemImage,
+                                   description: Text("“\(title)” has no photos LightEditor can open."))
+        case .raw, .recents:
+            ContentUnavailableView(app.album == .raw ? "No RAW photos" : "No photos", systemImage: "photo.on.rectangle",
+                                   description: Text(app.filesLibrary != nil
+                                       ? "Add RAW photos to “\(app.library.displayName)” in \(Self.fileBrowser) to edit them here."
+                                       : "Import RAW photos into \(app.library.displayName) to edit them here."))
         }
-        .accessibilityIdentifier("library.albums")
+    }
+
+    #if os(macOS)
+    private static let fileBrowser = "Finder"
+    #else
+    private static let fileBrowser = "the Files app"
+    #endif
+
+    @ViewBuilder
+    private var albumMenuContent: some View {
+        Picker("Album", selection: $app.album) {
+            ForEach(app.albums) { album in
+                Label(album.title, systemImage: album.systemImage).tag(album)
+            }
+        }
+        if app.remoteLibrary == nil {
+            Section("Libraries") {
+                LibraryChoices(app: app) { addingFolder = true }
+            }
+        }
     }
 
     private var selectionBar: some View {
