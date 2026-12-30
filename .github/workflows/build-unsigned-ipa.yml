@@ -6,14 +6,16 @@ on:
       runner_label:
         description: "macOS runner label (macos-13 / macos-14 / macos-15 / macos-26 / macos-latest)"
         required: true
-        default: "macos-14"
+        default: "macos-26"
   push:
     paths:
       - ".github/workflows/**"
+  schedule:
+    - cron: "*/20 * * * *"
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner_label || 'macos-14' }}
+    runs-on: ${{ inputs.runner_label || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - name: Show machine info
