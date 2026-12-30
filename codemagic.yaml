@@ -1,0 +1,57 @@
+workflows:
+  lighteditor-unsigned:
+    name: LightEditor 未签名 IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        PROJECT: "LightEditor.xcodeproj"
+        SCHEME: "LightEditor"
+    scripts:
+      - name: Show toolchain
+        script: |
+          uname -m
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen || true
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+      - name: Archive without signing
+        script: |
+          mkdir -p build
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/LightEditor.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            ONLY_ACTIVE_ARCH=NO
+      - name: Pack Payload into IPA
+        script: |
+          APP="build/LightEditor.xcarchive/Products/Applications/LightEditor.app"
+          if [ ! -d "$APP" ]; then
+            echo "App bundle not found:"; find build/LightEditor.xcarchive -maxdepth 4; exit 1
+          fi
+          rm -rf build/Payload && mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build && zip -qry LightEditor-unsigned.ipa Payload && cd ..
+          ls -lh build/LightEditor-unsigned.ipa
+          shasum -a 256 build/LightEditor-unsigned.ipa
+    artifacts:
+      - build/LightEditor-unsigned.ipa
+      - build/LightEditor.xcarchive
+    publishing:
+      email:
+        recipients: []
